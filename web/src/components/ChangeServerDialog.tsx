@@ -38,6 +38,11 @@ function Preview({ plan }: { plan: ChangePlan }) {
           </ul>
         </WarnBanner>
       )}
+      {plan.outdatedPacks.length > 0 && (
+        <WarnBanner title={t('change.packsTitle', { n: plan.outdatedPacks.length })}>
+          {t('change.packsBody')} {plan.outdatedPacks.join(', ')}
+        </WarnBanner>
+      )}
       {ACTIONS.map((a) => {
         const items = plan.content.filter((c) => c.action === a);
         if (!items.length) return null;
@@ -122,7 +127,8 @@ export function ChangeServerDialog({ server, mode, onClose }: { server: Server; 
       await serversApi.change(id, body);
       await qc.invalidateQueries({ queryKey: qk.servers });
       onClose();
-      navigate(`/servers/${id}`);
+      // Packs for the old version are next: their tab opens with them selected at the new one.
+      navigate(`/servers/${id}${plan?.outdatedPacks.length ? '/vanilla-tweaks' : ''}`);
     } catch (e) {
       toast.error(e);
       void qc.invalidateQueries({ queryKey: qk.servers });

@@ -9208,6 +9208,738 @@
           }
         }
       }
+    },
+    "/catalog/vanilla-tweaks/versions": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Vanilla Tweaks: Minecraft versions",
+        "operationId": "get_catalog_vanilla_tweaks_versions",
+        "description": "Release lines vanillatweaks.net has packs for, newest first.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "versions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/catalog/vanilla-tweaks": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Vanilla Tweaks: packs",
+        "operationId": "get_catalog_vanilla_tweaks",
+        "description": "Packs of a type by category, read from vanillatweaks.net (cached for an hour).",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "resourcepacks",
+                "datapacks",
+                "craftingtweaks"
+              ]
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "packs": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "description": {
+                                  "type": "string"
+                                },
+                                "version": {
+                                  "type": "string",
+                                  "nullable": true
+                                },
+                                "video": {
+                                  "type": "string",
+                                  "nullable": true
+                                },
+                                "incompatible": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "requires": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/catalog/vanilla-tweaks/link": {
+      "post": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Vanilla Tweaks: ad-supported download",
+        "operationId": "post_catalog_vanilla_tweaks_link",
+        "description": "Has vanillatweaks.net put the packs into one zip and returns the address of their ad page that leads to it, to be opened in a browser. Upload the file afterwards.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "type",
+                  "version",
+                  "packs"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "resourcepacks",
+                      "datapacks",
+                      "craftingtweaks"
+                    ]
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": "Release line, e.g. 26.4 (also for 26.4.1)."
+                  },
+                  "packs": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Pack ids; where packs overlap the first wins."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "adUrl": {
+                      "type": "string"
+                    },
+                    "missing": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/servers/{id}/vanilla-tweaks": {
+      "get": {
+        "tags": [
+          "Servers"
+        ],
+        "summary": "Vanilla Tweaks: installed packs",
+        "operationId": "get_servers_id_vanilla_tweaks",
+        "description": "Datapacks of the world (`pack` is null for those of others), crafting tweaks and resource pack. Requires **viewer** access; Minecraft Java only.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ServerId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "datapacks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "craftingTweaks": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "resourcePack": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Servers"
+        ],
+        "summary": "Vanilla Tweaks: remove packs",
+        "operationId": "delete_servers_id_vanilla_tweaks",
+        "description": "Removes one datapack (`file`), the crafting tweaks or the resource pack. Requires **manager** access.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ServerId"
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "resourcepacks",
+                "datapacks",
+                "craftingtweaks"
+              ]
+            }
+          },
+          {
+            "name": "file",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "restartRequired": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/servers/{id}/vanilla-tweaks/inspect": {
+      "post": {
+        "tags": [
+          "Servers"
+        ],
+        "summary": "Vanilla Tweaks: read a pack",
+        "operationId": "post_servers_id_vanilla_tweaks_inspect",
+        "description": "Which packs a downloaded zip or `Selected Packs.txt` holds, without installing it. Requires **manager** access.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ServerId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "resourcepacks",
+                        "datapacks",
+                        "craftingtweaks"
+                      ]
+                    },
+                    "version": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "packs": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/servers/{id}/vanilla-tweaks/upload": {
+      "post": {
+        "tags": [
+          "Servers"
+        ],
+        "summary": "Vanilla Tweaks: install a downloaded file",
+        "operationId": "post_servers_id_vanilla_tweaks_upload",
+        "description": "Installs a zip downloaded from vanillatweaks.net. With `type` and `version` a file of another kind is refused (409 `vt_other_pack`). Requires **manager** access.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ServerId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "resourcepacks",
+                      "datapacks",
+                      "craftingtweaks"
+                    ]
+                  },
+                  "version": {
+                    "type": "string"
+                  },
+                  "remove": {
+                    "type": "string",
+                    "description": "JSON array of datapack ids to remove."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "resourcepacks",
+                        "datapacks",
+                        "craftingtweaks"
+                      ]
+                    },
+                    "version": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "installed": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "removed": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "missing": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "restartRequired": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/servers/{id}/vanilla-tweaks/install": {
+      "post": {
+        "tags": [
+          "Servers"
+        ],
+        "summary": "Vanilla Tweaks: direct download",
+        "operationId": "post_servers_id_vanilla_tweaks_install",
+        "description": "The panel downloads the packs from vanillatweaks.net and installs them, without the ad page that supports its authors. Requires **manager** access.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ServerId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "type",
+                  "version",
+                  "packs"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "resourcepacks",
+                      "datapacks",
+                      "craftingtweaks"
+                    ]
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": "Release line, e.g. 26.4 (also for 26.4.1)."
+                  },
+                  "packs": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Pack ids; where packs overlap the first wins."
+                  },
+                  "remove": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "resourcepacks",
+                        "datapacks",
+                        "craftingtweaks"
+                      ]
+                    },
+                    "version": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "installed": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "removed": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "missing": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "restartRequired": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/public/resource-packs/{serverId}/{file}": {
+      "get": {
+        "tags": [
+          "Servers"
+        ],
+        "summary": "Resource pack for players",
+        "operationId": "get_public_resource_packs",
+        "description": "The address in server.properties that Minecraft clients download the resource pack from. No sign-in; the token in the address is the key.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "serverId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "file",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Zip file",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -13806,6 +14538,13 @@
                 }
               }
             }
+          },
+          "outdatedPacks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Vanilla Tweaks datapacks of another Minecraft version. When there are any, the server is not started after the change."
           }
         }
       }

@@ -413,3 +413,17 @@ Server type `SOULSHALE` (game `minecraft`): [Soulshale](https://soulshale.org), 
 - **Downloading again.** A type change or `redownload` deletes `libraries`, `versions` and `.fabric` and leaves the marker `.servcrafty/redownload`; the next container is created with the installers' force switches. The image of a moving tag is pulled again on every change.
 - **Backups** store the type, version, loader, modpack, Java arguments and Soulshale settings (`backups.server_version`, migration 015); restoring brings them back. Older backups restore files only.
 - `PATCH /servers/:id` still changes version and type directly, without any of these steps.
+
+## Vanilla Tweaks (v0.8.0)
+
+A tab on Minecraft Java servers to pick resource packs, data packs and crafting tweaks of [Vanilla Tweaks](https://vanillatweaks.net). Agreed with its team; keep these rules:
+
+- **Files only come from their site**, for each user's own request. Nothing is bundled, mirrored or repacked; a downloaded file is stored as it is. Only the outer zip of a data pack download is opened (as their instructions say), and the pack zips in it stay zipped.
+- **The ad-supported download is the main button**, the direct one is behind the small arrow, like on their site. The ad link uses the service and account id of their own code (`selector.js`), so the income is theirs. Do not swap the two, and do not encode the address in the link: the ad service then rejects it.
+- **Ad-supported flow.** `POST /catalog/vanilla-tweaks/link` has their site build the zip and returns the ad page leading to it. The UI opens it in a new tab and waits; the user drops the downloaded file, which goes to `POST /servers/:id/vanilla-tweaks/upload` with the expected `type` and `version` (409 `vt_other_pack` when the file is another one).
+- **Direct flow.** `POST /servers/:id/vanilla-tweaks/install`: the panel downloads the zip itself.
+- **Editing and updating.** `GET /servers/:id/vanilla-tweaks` reads what is installed from the files themselves (data pack file names, `Selected Packs.txt`); the tab starts with those packs selected at the server's version, so updating is downloading again. A dropped file or `Selected Packs.txt` is read by `.../inspect` and selected the same way; unlike on their site this also works for data packs.
+- **Where they go.** Data packs and crafting tweaks: `<level>/datapacks`, replacing the older file of the same pack. Data packs that were deselected are removed; those of others are never touched. Resource pack: `.servcrafty/vanillatweaks/resourcepack.zip`, set in `server.properties` with an address of the panel (`/api/public/resource-packs/<server>/<token>.zip`, no sign-in, new token per pack). It needs a public URL that is not localhost (409 `public_url_required`).
+- **Versions** are release lines: 26.4.1 uses 26.4, 1.21.4 uses 1.21.
+- **Update and migrate.** The change plan lists `outdatedPacks`; with any, the server is not started after the change (old data packs can stop Minecraft from loading) and the UI goes on to this tab.
+- Their site has no API: `catalog/vanillaTweaks.ts` makes the requests of their own picker, with lists cached for an hour. Their code changing can break browsing and installing, not installed packs.

@@ -34,6 +34,7 @@ import templateRoutes from './routes/templates.js';
 import terrariaRoutes from './routes/terraria.js';
 import updateRoutes from './routes/update.js';
 import userRoutes from './routes/users.js';
+import vanillaTweaksRoutes from './routes/vanillaTweaks.js';
 import webhookRoutes from './routes/webhooks.js';
 import webuiRoutes, { selectProtocol } from './routes/webui.js';
 import { WS_MAX_MESSAGE_BYTES } from './lib/webuiProxy.js';
@@ -116,6 +117,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       await api.register(webhookRoutes);
       await api.register(shareRoutes);
       await api.register(modRoutes);
+      await api.register(vanillaTweaksRoutes);
       await api.register(terrariaRoutes);
       await api.register(gameRoutes);
       await api.register(steamRoutes);

@@ -446,6 +446,8 @@ export interface ChangePlan {
   blockers: { code: string; message: string }[];
   warnings: ChangeWarning[];
   content: { file: string; name: string; action: ContentAction; currentVersion: string | null; targetVersion: string | null }[];
+  /** Vanilla Tweaks datapacks of another Minecraft version. */
+  outdatedPacks: string[];
 }
 
 export interface Backup {

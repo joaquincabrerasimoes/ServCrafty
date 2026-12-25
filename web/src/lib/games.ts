@@ -22,6 +22,8 @@ export interface GameCaps {
   hasProperties: boolean;
   /** Mods & plugins catalog tab. */
   hasMods: boolean;
+  /** Datapacks and the Vanilla Tweaks tab (Minecraft Java). */
+  hasDatapacks: boolean;
   /** Export & import (modpack export, clone, templates) tab. */
   hasTransfer: boolean;
   /** Initial Minecraft config (wizard step, review). */
@@ -63,6 +65,7 @@ export function capsOf(type: ServerType, game: Game = gameOf(type)): GameCaps {
   return {
     hasProperties: mc,
     hasMods: mc,
+    hasDatapacks: mc && type !== 'BEDROCK',
     hasTransfer: mc,
     hasMinecraftConfig: mc,
     hasLan: mc && type !== 'BEDROCK',

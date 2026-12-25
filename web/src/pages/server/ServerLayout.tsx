@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom';
 import clsx from 'clsx';
-import { Ban, CopyPlus, Info } from 'lucide-react';
+import { Ban, Copy, CopyPlus, Info } from 'lucide-react';
 import type { GameSummary, Server } from '@/api/types';
 import { useT, type TKey } from '@/i18n';
 import { useServer } from '@/lib/queries';
@@ -34,6 +34,7 @@ const TABS: Array<{ path: string; key: TKey; need: (a: Server['access']) => bool
   { path: 'files', key: 'tab.files', need: canManage },
   { path: 'properties', key: 'tab.properties', need: canManage, show: (c) => c.hasProperties },
   { path: 'mods', key: 'tab.mods', need: canManage, show: (c) => c.hasMods },
+  { path: 'vanilla-tweaks', key: 'tab.vanillaTweaks', need: canManage, show: (c) => c.hasDatapacks },
   { path: 'workshop', key: 'tab.workshop', need: canManage, show: (c) => c.workshop },
   { path: 'maps', key: 'tab.l4d2Maps', need: () => true, show: (c) => c.l4d2 || c.cs16 },
   { path: 'controls', key: 'tab.l4d2Controls', need: canOperate, show: (c) => c.l4d2 || c.cs16 },
@@ -102,7 +103,7 @@ export default function ServerLayout() {
               }}
             >
               {address}
-              <CopyPlus className="h-3 w-3" />
+              <Copy className="h-3 w-3" />
             </button>
           </div>
         </div>

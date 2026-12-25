@@ -21,6 +21,7 @@ const Players = lazy(() => import('./pages/server/Players'));
 const Files = lazy(() => import('./pages/server/Files'));
 const Properties = lazy(() => import('./pages/server/Properties'));
 const Mods = lazy(() => import('./pages/server/Mods'));
+const VanillaTweaks = lazy(() => import('./pages/server/VanillaTweaks'));
 const Backups = lazy(() => import('./pages/server/Backups'));
 const Schedules = lazy(() => import('./pages/server/Schedules'));
 const Webhooks = lazy(() => import('./pages/server/Webhooks'));
@@ -93,6 +94,7 @@ export function App() {
               <Route path="files" element={<Files />} />
               <Route path="properties" element={<Properties />} />
               <Route path="mods" element={<Mods />} />
+              <Route path="vanilla-tweaks" element={<VanillaTweaks />} />
               <Route path="workshop" element={<Workshop />} />
               <Route path="maps" element={<MapsTab />} />
               <Route path="controls" element={<ControlsTab />} />

@@ -25,6 +25,7 @@ import {
 } from '../lib/serverChange.js';
 import { hasOwnFormatWorld, isSoulshaleType, pickSoulshaleBuild } from '../lib/soulshale.js';
 import type { ServerType } from '../lib/validation.js';
+import { vtVersion } from '../lib/vanillaTweaks.js';
 import { createBackup, restoreBackup, type BackupRow } from './backups.js';
 import { IMAGE_TAG_ENV, refreshImage, serverDir } from './docker.js';
 import { assertFreeSpace } from './duplicate.js';
@@ -32,6 +33,7 @@ import { assertNoJob, startJob, type ServerJob } from './jobs.js';
 import { installMod, listMods, toggleMod, updateMeta, type ModSource } from './mods.js';
 import * as runtime from './runtime.js';
 import { updateServer, updateServerSchema, type UpdateServerInput } from './servers.js';
+import { outdatedPacks } from './vanillaTweaks.js';
 import { contentDirFor, type ModpackRef, type ServerRow, type UserRow } from './types.js';
 
 const f = updateServerSchema.shape;
@@ -96,6 +98,8 @@ export interface ChangePlan {
   blockers: { code: string; message: string }[];
   warnings: ChangeWarning[];
   content: ContentItem[];
+  /** Vanilla Tweaks datapacks of another Minecraft version: they can keep the server from starting. */
+  outdatedPacks: string[];
 }
 
 interface Resolved {
@@ -314,6 +318,7 @@ async function resolveChange(server: ServerRow, input: ChangeInput, modpack: Mod
       blockers,
       warnings,
       content,
+      outdatedPacks: to === 'BEDROCK' ? [] : await outdatedPacks(server, vtVersion(mc)),
     },
   };
 }
@@ -421,7 +426,9 @@ export async function applyChange(
     }
     ctx.step('image');
     await refreshImage(updated, (l) => runtime.systemLog(server.id, l)).catch((err: unknown) => note(`the newest image could not be downloaded (${errorMessage(err)})`));
-    if (wasUp) {
+    if (plan.outdatedPacks.length) {
+      note(`Vanilla Tweaks packs for another Minecraft version: ${plan.outdatedPacks.join(', ')}. Update them before you start the server`);
+    } else if (wasUp) {
       ctx.step('starting');
       await runtime.start(server.id, { keepsShare: true, job: true });
     }

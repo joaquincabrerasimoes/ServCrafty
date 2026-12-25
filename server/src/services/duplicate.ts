@@ -10,6 +10,7 @@ import { serverDir } from './docker.js';
 import { assertNoJob, startJob, type ServerJob } from './jobs.js';
 import { configOf, createServer, deleteServer } from './servers.js';
 import type { ServerRow, UserRow } from './types.js';
+import { rebindResourcePack } from './vanillaTweaks.js';
 
 /** Leftovers of the original that a copy does not need: logs, locks, and the files kept from a world conversion. */
 export const includeInCopy = (rel: string): boolean =>
@@ -46,6 +47,7 @@ export async function duplicateServer(
       await fsp.mkdir(path.dirname(marker), { recursive: true });
       await fsp.writeFile(marker, '');
       await withQuietFiles(source, () => copyTree(from, to, includeInCopy));
+      await rebindResourcePack(server, source.id);
       await fsp.rm(marker, { force: true });
     } catch (err) {
       await deleteServer(server);

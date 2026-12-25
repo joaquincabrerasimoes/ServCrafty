@@ -216,6 +216,12 @@ GET    /servers/:id/mods/updates                     mods:read
 POST   /servers/:id/mods/install                     mods:write
 PATCH  /servers/:id/mods/:file                       mods:write
 DELETE /servers/:id/mods/:file                       mods:write
+GET    /servers/:id/vanilla-tweaks                   mods:read
+POST   /servers/:id/vanilla-tweaks/inspect           mods:write
+POST   /servers/:id/vanilla-tweaks/upload            mods:write
+POST   /servers/:id/vanilla-tweaks/install           mods:write
+DELETE /servers/:id/vanilla-tweaks                   mods:write
+GET    /public/resource-packs/:serverId/:file        any
 
 GET    /servers/:id/schedules                        schedules:read
 POST   /servers/:id/schedules                        schedules:write
@@ -253,6 +259,9 @@ GET    /catalog/project/:source/:id                  games:read
 GET    /catalog/project/:source/:id/versions         games:read
 GET    /catalog/minecraft/versions                   games:read
 GET    /catalog/minecraft/loaders                    games:read
+GET    /catalog/vanilla-tweaks                       games:read
+GET    /catalog/vanilla-tweaks/versions              games:read
+POST   /catalog/vanilla-tweaks/link                  games:read
 GET    /workshop/search                              games:read
 GET    /workshop/items/:id                           games:read
 

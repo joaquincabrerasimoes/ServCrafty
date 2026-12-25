@@ -9,3 +9,4 @@ export * from './games';
 export * from './docs';
 export * from './l4d2';
 export * from './cs16';
+export * from './vanillaTweaks';
