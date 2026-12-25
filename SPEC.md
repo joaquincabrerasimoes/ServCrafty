@@ -71,7 +71,7 @@ Servers (list filtered by access; admin all; response includes `access: "owner"|
 - Webhooks: GET/POST /servers/:id/webhooks ; PATCH/DELETE /webhooks/:wid ; POST /webhooks/:wid/test
 - Shares: GET/POST /servers/:id/shares {userId,level} ; DELETE /servers/:id/shares/:userId
 - Mods: GET /servers/:id/mods (installed jars) ; POST /servers/:id/mods/install {source,projectId,fileId?} ; DELETE /servers/:id/mods/:file ; GET /servers/:id/mods/updates
-- Clone: POST /servers/:id/clone {name} ; Save template: POST /servers/:id/template {name,description,shared}
+- Clone: POST /servers/:id/clone {name, copyFiles?, port?, background?} (see "Duplicate, update, migrate"); Save template: POST /servers/:id/template {name,description,shared}
 - Export: GET /servers/:id/export?format=curseforge|modrinth|serverpack (zip download) ; Import: POST /servers/import (multipart: CurseForge zip or .mrpack or server pack) -> creates server
 - Templates: GET /templates ; POST /templates/:id/instantiate {name,...overrides} ; DELETE /templates/:id
 
@@ -400,3 +400,16 @@ Server type `SOULSHALE` (game `minecraft`): [Soulshale](https://soulshale.org), 
 - **Restart.** `/soulshale restart` and its restart schedule end the process with code 75; the panel starts the server again (not a crash, but at most as many times in 10 minutes as crash restarts). Players are disconnected for that restart (`restart.keep-players` is off).
 - **Plugins.** `plugins/`: Bukkit/Paper jars (through Soulshale's Open Bukkit Layer; the catalogue is filtered like Paper's) and native `.soul` files; WebAssembly `.wasm` files in `plugins/wasm/`. All three are listed, toggled and deleted by the Mods tab; the catalogue and the update check only cover jars.
 - **Not supported yet.** BlueMap, Bedrock players (they need a second port).
+
+## Duplicate, update, migrate (v0.8.0)
+
+- **Jobs.** `services/jobs.ts` runs duplicates and changes in the background, in memory (lost when the panel restarts). `GET /servers/:id/job` returns the latest one of a server: `{kind, state, step, error, notes[]}`. While a job runs, settings, deletion, restore, mod changes and further jobs answer 409 `server_busy`. The original of a duplicate may start; the copy, or a server being changed, may not.
+- **Duplicate.** `POST /servers/:id/clone` copies settings and files; saving is paused while the files of a running server are read. Logs, `session.lock` files and `world-format-backup` are left out. Not enough disk space is 507 `insufficient_storage`. The new server carries the marker `.servcrafty/incomplete-copy` until the copy is complete and refuses to start with it (`copy_incomplete`); a failed copy is deleted. SteamCMD servers copy settings only. Schedules, webhooks, sharing, backups, auto-start and BlueMap are not copied.
+- **Change.** `POST /servers/:id/change` `{type?, mcVersion?, loaderVersion?, modpackVersionId?, soulshale?, content=true, backup=true, redownload=false}` (manager, scope `servers:configure`, Minecraft only) covers both an update and a migration; `/change/preview` returns the same plan without doing anything. Types may not change to or from Bedrock, nor into a modpack type.
+- **Blockers (409).** `world_downgrade` (the version in `level.dat` is newer than the target), `world_too_old` (Soulshale needs 1.12 or later), `world_format_incompatible` (leaving Soulshale with a world in its own format).
+- **Order.** Stop, backup, mods/plugins, world folders, settings, newest image, start (only if it was running). A failure before the settings are saved restores the backup and starts the old server again. A failure afterwards is reported and leaves the backup for the user.
+- **Mods and plugins.** Files are identified by Modrinth hash, by their Hangar record, or by CurseForge record/fingerprint. Same kind: updated to the newest version for the target; a mod without one is disabled, a plugin without one stays. Other kind (mods to plugins or back): the same Modrinth or Hangar project is installed when it has a version for the new type; the old folder stays unused. Settings of mods and plugins are not converted.
+- **World folders.** Leaving Bukkit-type servers for another type moves `<level>_nether/DIM-1` and `<level>_the_end/DIM1` into the world, never over an existing dimension.
+- **Downloading again.** A type change or `redownload` deletes `libraries`, `versions` and `.fabric` and leaves the marker `.servcrafty/redownload`; the next container is created with the installers' force switches. The image of a moving tag is pulled again on every change.
+- **Backups** store the type, version, loader, modpack, Java arguments and Soulshale settings (`backups.server_version`, migration 015); restoring brings them back. Older backups restore files only.
+- `PATCH /servers/:id` still changes version and type directly, without any of these steps.

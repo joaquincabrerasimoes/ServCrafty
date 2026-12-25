@@ -5,6 +5,7 @@ import { assertMinecraft } from '../lib/games.js';
 import { parse } from '../lib/validation.js';
 import { loadServerFor } from '../services/access.js';
 import { audit } from '../services/audit.js';
+import { assertNoJob } from '../services/jobs.js';
 import * as mods from '../services/mods.js';
 import * as runtime from '../services/runtime.js';
 import type { ServerRow } from '../services/types.js';
@@ -25,6 +26,7 @@ export default async function modRoutes(app: FastifyInstance): Promise<void> {
   app.post<{ Params: { id: string } }>('/servers/:id/mods/install', async (req) => {
     const user = requireUser(req);
     const { server } = await loadServerFor(user, req.params.id, 'manager');
+    assertNoJob(server.id);
     assertMinecraft(server, 'Mods and plugins');
     const body = parse(
       z.object({
@@ -47,6 +49,7 @@ export default async function modRoutes(app: FastifyInstance): Promise<void> {
   app.patch<{ Params: { id: string; file: string } }>('/servers/:id/mods/:file', async (req) => {
     const user = requireUser(req);
     const { server } = await loadServerFor(user, req.params.id, 'manager');
+    assertNoJob(server.id);
     assertMinecraft(server, 'Mods and plugins');
     const body = parse(z.object({ enabled: z.boolean() }), req.body);
     const file = await mods.toggleMod(server, req.params.file, body.enabled);
@@ -57,6 +60,7 @@ export default async function modRoutes(app: FastifyInstance): Promise<void> {
   app.delete<{ Params: { id: string; file: string } }>('/servers/:id/mods/:file', async (req) => {
     const user = requireUser(req);
     const { server } = await loadServerFor(user, req.params.id, 'manager');
+    assertNoJob(server.id);
     assertMinecraft(server, 'Mods and plugins');
     await mods.deleteMod(server, req.params.file);
     await audit(req, 'server.mod_removed', 'server', server.id, { file: req.params.file });

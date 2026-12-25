@@ -24,6 +24,7 @@ import fileRoutes from './routes/files.js';
 import gameRoutes from './routes/games.js';
 import modRoutes from './routes/mods.js';
 import scheduleRoutes from './routes/schedules.js';
+import serverChangeRoutes from './routes/serverChange.js';
 import serverRoutes from './routes/servers.js';
 import shareRoutes from './routes/shares.js';
 import steamRoutes from './routes/steam.js';
@@ -108,6 +109,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       await api.register(internalRoutes);
       await api.register(updateRoutes);
       await api.register(serverRoutes);
+      await api.register(serverChangeRoutes);
       await api.register(fileRoutes);
       await api.register(backupRoutes);
       await api.register(scheduleRoutes);

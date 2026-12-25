@@ -11,7 +11,6 @@ import * as cf from '../catalog/curseforge.js';
 import * as mr from '../catalog/modrinth.js';
 import { AppError, badRequest } from '../lib/errors.js';
 import { secretVarKeys } from '../lib/steamPlan.js';
-import { copyDir } from '../lib/fsutil.js';
 import { assertMinecraft, gameOf } from '../lib/games.js';
 import { parseProperties, serializeProperties } from '../lib/properties.js';
 import { intQuery, parse } from '../lib/validation.js';
@@ -19,7 +18,9 @@ import { loadServerFor, listServersFor } from '../services/access.js';
 import { grantCreated, limitToKey } from '../services/apiKeys.js';
 import { audit } from '../services/audit.js';
 import { serverDir } from '../services/docker.js';
+import { duplicateServer } from '../services/duplicate.js';
 import { getDefinition } from '../services/gameDefinitions.js';
+import { assertMayStart, assertNoJob } from '../services/jobs.js';
 import { assertServerCanStart } from '../services/gameAccess.js';
 import { assertCapacityToStart } from '../services/globalLimits.js';
 import { exportServer, importArchive, importFieldsSchema, type ExportFormat } from '../services/modpack.js';
@@ -43,7 +44,7 @@ import { getUser } from '../services/users.js';
 type IdParams = { Params: { id: string } };
 
 /** Fill in slug / loader of a catalog modpack reference (best effort). */
-async function enrichModpack(type: string, mp: ModpackRef | null | undefined): Promise<ModpackRef | null | undefined> {
+export async function enrichModpack(type: string, mp: ModpackRef | null | undefined): Promise<ModpackRef | null | undefined> {
   if (!mp || mp.source === 'file' || mp.projectId === undefined) return mp;
   const out: ModpackRef = { ...mp };
   try {
@@ -110,6 +111,7 @@ export default async function serverRoutes(app: FastifyInstance): Promise<void> 
     const user = requireUser(req);
     const { server, access } = await loadServerFor(user, req.params.id, 'manager');
     const patch = parse(updateServerSchema, req.body);
+    assertNoJob(server.id);
     if (patch.modpack) patch.modpack = (await enrichModpack(patch.type ?? server.type, patch.modpack)) ?? null;
     const updated = await updateServer(user, server, patch);
     const restartRequired = runtime.isRunning(server.id) && RESTART_FIELDS.some((f) => patch[f] !== undefined);
@@ -124,6 +126,7 @@ export default async function serverRoutes(app: FastifyInstance): Promise<void> 
   app.delete<IdParams>('/servers/:id', async (req) => {
     const user = requireUser(req);
     const { server } = await loadServerFor(user, req.params.id, 'full');
+    assertNoJob(server.id);
     await unregisterServer(server.id);
     await deleteServer(server);
     await audit(req, 'server.deleted', 'server', server.id, { name: server.name });
@@ -137,6 +140,7 @@ export default async function serverRoutes(app: FastifyInstance): Promise<void> 
     if (action === 'start' || action === 'restart') {
       // A game disabled with blockStart answers 409 game_disabled now (the start itself runs in the background).
       await assertServerCanStart(server);
+      assertMayStart(server.id);
       // Same for a quota or host cap that the running servers already use up.
       if (!runtime.isRunning(server.id)) await assertCapacityToStart(server);
       // Start can take minutes (image pulls); run in background, report via status events.
@@ -244,25 +248,20 @@ export default async function serverRoutes(app: FastifyInstance): Promise<void> 
     const user = requireUser(req);
     const { server } = await loadServerFor(user, req.params.id, 'manager');
     const body = parse(
-      z.object({ name: z.string().trim().min(1).max(64), copyFiles: z.boolean().default(true), port: z.number().int().optional() }),
+      z.object({
+        name: z.string().trim().min(1).max(64),
+        copyFiles: z.boolean().default(true),
+        port: z.number().int().min(1).max(65535).optional(),
+        /** Answer at once and copy the files as a job (`GET /servers/:id/job` of the original). */
+        background: z.boolean().default(false),
+      }),
       req.body,
     );
-    // SteamCMD servers clone their configuration only (the game is downloaded again on first start).
-    if (gameOf(server.type) === 'steam') body.copyFiles = false;
-    if (body.copyFiles && runtime.getStatus(server.id) === 'running') {
-      if (gameOf(server.type) === 'terraria') await runtime.saveWorld(server.id);
-      else {
-        await runtime.tryRcon(server.id, 'save-all flush');
-        await new Promise((r) => setTimeout(r, 1500));
-      }
+    const { server: clone, job, done } = await duplicateServer(user, server, body);
+    if (!body.background) {
+      await done;
+      if (job?.state === 'failed') throw new AppError(500, 'copy_failed', `The files could not be copied: ${job.error}`);
     }
-    const clone = await createServer(user, { ...configOf(server), name: body.name, port: gameOf(server.type) === 'steam' ? undefined : body.port }, async (dir) => {
-      if (body.copyFiles) {
-        await copyDir(serverDir(server.id), dir);
-        await fsp.rm(path.join(dir, 'logs'), { recursive: true, force: true });
-        for (const lock of ['world/session.lock']) await fsp.rm(path.join(dir, lock), { force: true });
-      }
-    });
     await grantCreated(req, clone.id);
     await audit(req, 'server.cloned', 'server', clone.id, { from: server.id });
     reply.code(201);

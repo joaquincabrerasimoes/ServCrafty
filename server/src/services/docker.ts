@@ -7,7 +7,8 @@ import { addBluemapProject, bluemapKind } from '../lib/bluemap.js';
 import { badRequest, unavailable } from '../lib/errors.js';
 import { isSteamType, steamImage, terrariaImage, terrariaVariant, TERRARIA_VARIANTS, type TerrariaType } from '../lib/games.js';
 import { minecraftEnv } from '../lib/minecraftConfig.js';
-import { chownTree } from '../lib/fsutil.js';
+import { chownTree, exists } from '../lib/fsutil.js';
+import { REDOWNLOAD_ENV, REDOWNLOAD_MARKER } from '../lib/serverChange.js';
 import { isSoulshaleType, SOULSHALE_IMAGE, SOULSHALE_UID, soulshaleBuildsOf, soulshaleContainerSpec, type SoulshaleBuild } from '../lib/soulshale.js';
 import { steamContainerSpec } from '../lib/steamContainer.js';
 import { buildPlan, type ResolvedPort, type SteamPlan } from '../lib/steamPlan.js';
@@ -213,7 +214,11 @@ async function imageExists(image: string): Promise<boolean> {
 
 /** Pull an image if missing, reporting coarse progress lines. */
 export async function ensureImage(image: string, onProgress: (line: string) => void, platform?: string): Promise<void> {
-  if (await imageExists(image)) return;
+  if (!(await imageExists(image))) await pullImage(image, onProgress, platform);
+}
+
+/** Pull an image again, so a moving tag such as `latest` gets its newest build (with the Java a new version needs). */
+async function pullImage(image: string, onProgress: (line: string) => void, platform?: string): Promise<void> {
   onProgress(`[servcrafty] pulling image ${image} ...`);
   const stream = (await (platform ? docker().pull(image, { platform }) : docker().pull(image))) as Readable;
   await new Promise<void>((resolve, reject) => {
@@ -369,6 +374,14 @@ async function createSoulshaleContainer(server: ServerRow, onProgress: (line: st
   );
 }
 
+/** Newest image for a Minecraft server's current version. */
+export async function refreshImage(server: ServerRow, onProgress: (line: string) => void): Promise<void> {
+  if (isSoulshaleType(server.type)) {
+    const tag = server.env?.[IMAGE_TAG_ENV] || (await resolveSoulshaleTag(server, localSoulshaleBuilds, onProgress));
+    await ensureImage(`${SOULSHALE_IMAGE}:${tag}`, onProgress); // fixed tags never change
+  } else await pullImage(imageFor(server), onProgress);
+}
+
 /** (Re)create the game container for a server with its current configuration. */
 export async function createServerContainer(
   server: ServerRow,
@@ -398,10 +411,17 @@ export async function createServerContainer(
     exposed[`${RCON_PORT}/tcp`] = {};
     bindings[`${RCON_PORT}/tcp`] = [{ HostIp: '127.0.0.1', HostPort: '' }];
   }
+  const env = await buildEnv(server, cfKey, { applyMinecraft });
+  const marker = path.join(serverDir(server.id), REDOWNLOAD_MARKER);
+  if (await exists(marker)) {
+    onProgress('[servcrafty] downloading the server files again');
+    for (const [k, v] of Object.entries(REDOWNLOAD_ENV)) if (!env.some((e) => e.startsWith(`${k}=`))) env.push(`${k}=${v}`);
+    await fsp.rm(marker, { force: true });
+  }
   return docker().createContainer({
     name: containerName(server.id),
     Image: image,
-    Env: await buildEnv(server, cfKey, { applyMinecraft }),
+    Env: env,
     Labels: { [LABEL_SERVER]: server.id, 'servcrafty.managed': 'true' },
     ExposedPorts: exposed,
     Tty: bedrock,

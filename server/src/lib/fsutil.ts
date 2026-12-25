@@ -84,9 +84,33 @@ export function curseforgeFingerprint(data: Buffer): number {
   return h >>> 0;
 }
 
-/** Copy a directory tree (used by clone). */
-export async function copyDir(src: string, dest: string): Promise<void> {
-  await fsp.cp(src, dest, { recursive: true, force: true, errorOnExist: false, verbatimSymlinks: true });
+/**
+ * Copy a directory tree that may be in use: files that vanish meanwhile are skipped. `include` gets paths relative
+ * to `src` with "/"; leaving out a folder leaves out everything in it. Symlinks are copied as links.
+ */
+export async function copyTree(src: string, dest: string, include: (rel: string) => boolean, rel = ''): Promise<void> {
+  const gone = (err: NodeJS.ErrnoException) => {
+    if (err.code !== 'ENOENT') throw err;
+    return null;
+  };
+  const entries = await fsp.readdir(path.join(src, rel), { withFileTypes: true }).catch(gone);
+  if (!entries) return;
+  await fsp.mkdir(path.join(dest, rel), { recursive: true });
+  for (const e of entries) {
+    const r = rel ? `${rel}/${e.name}` : e.name;
+    if (!include(r)) continue;
+    const from = path.join(src, r);
+    const to = path.join(dest, r);
+    if (e.isDirectory()) await copyTree(src, dest, include, r);
+    else if (e.isSymbolicLink()) await fsp.readlink(from).then((l) => fsp.symlink(l, to)).catch(gone);
+    else if (e.isFile()) await fsp.copyFile(from, to, fs.constants.COPYFILE_FICLONE).catch(gone);
+  }
+}
+
+/** Free bytes for new files in the file system of `dir`; null when unknown. */
+export async function freeBytes(dir: string): Promise<number | null> {
+  const s = await fsp.statfs(dir).catch(() => null);
+  return s ? s.bavail * s.bsize : null;
 }
 
 /** Read a JSON file, returning `fallback` if missing or invalid. */

@@ -187,6 +187,9 @@ GET    /servers/:id/lists/:kind                      players:read
 GET    /servers/:id/properties                       servers:read
 PUT    /servers/:id/properties                       servers:configure
 POST   /servers/:id/clone                            servers:create
+GET    /servers/:id/job                              servers:read
+POST   /servers/:id/change/preview                   servers:configure
+POST   /servers/:id/change                           servers:configure
 POST   /servers/:id/template                         templates:write
 GET    /servers/:id/export                           files:read
 GET    /servers/:id/icon                             servers:read

@@ -53,6 +53,11 @@ const metaPath = (server: ServerRow) => path.join(serverDir(server.id), META_FIL
 const readMeta = (server: ServerRow) => readJson<MetaMap>(metaPath(server), {});
 const writeMeta = (server: ServerRow, m: MetaMap) => writeJsonAtomic(metaPath(server), m);
 
+/** Change what the panel remembers about installed files (keys are file names without ".disabled"). */
+export async function updateMeta(server: ServerRow, fn: (m: MetaMap) => MetaMap): Promise<void> {
+  await writeMeta(server, fn(await readMeta(server)));
+}
+
 /** Loader + MC version used to filter compatible files. */
 export function compatTarget(server: ServerRow, detectedVersion?: string | null): { loader: string | null; mcVersion: string | null } {
   const loader = modrinthLoaderFor(server.type) ?? server.modpack?.loader ?? null;

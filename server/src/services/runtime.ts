@@ -4,7 +4,7 @@ import { PassThrough, type Readable } from 'node:stream';
 import type { FastifyBaseLogger } from 'fastify';
 import { query, queryOne } from '../db/pool.js';
 import { badRequest, conflict, errorMessage, notFound, unavailable } from '../lib/errors.js';
-import { dirSize } from '../lib/fsutil.js';
+import { dirSize, exists } from '../lib/fsutil.js';
 import { nowStamp, splitStamp } from '../lib/logTime.js';
 import { queryA2s, type A2sInfo, type A2sPlayer } from '../lib/a2s.js';
 import { gameOf, isSteamType, terrariaVariant, type Game } from '../lib/games.js';
@@ -42,6 +42,8 @@ import { bus } from './events.js';
 import { getDefinition } from './gameDefinitions.js';
 import { assertServerCanStart } from './gameAccess.js';
 import { isCapacityError, reserveCapacity } from './globalLimits.js';
+import { assertMayStart } from './jobs.js';
+import { INCOMPLETE_MARKER } from '../lib/serverChange.js';
 import { ensureSteamPorts } from './steamPorts.js';
 import { recordAttempt } from './joinAttempts.js';
 import { RconClient, stripFormatting } from './rcon.js';
@@ -1079,8 +1081,14 @@ function resetRuntime(s: RuntimeState): void {
  * `keepsShare`: the server was up a moment ago and the panel only stopped it to start it again, so it keeps its
  * share of the memory and CPU limits instead of being left stopped by them.
  */
-export function start(serverId: string, opts: { keepsShare?: boolean } = {}): Promise<void> {
+export function start(serverId: string, opts: { keepsShare?: boolean; /** Started by the running job itself. */ job?: boolean } = {}): Promise<void> {
   return withLock(serverId, async () => {
+    if (!opts.job) assertMayStart(serverId);
+    if (await exists(path.join(serverDir(serverId), INCOMPLETE_MARKER))) {
+      const message = 'This copy was interrupted and is not complete. Delete this server and duplicate the original again';
+      systemLog(serverId, `[servcrafty] not started: ${message}`);
+      throw conflict(message, 'copy_incomplete');
+    }
     let server = await loadServer(serverId);
     const s = state(serverId);
     if (['running', 'starting', 'installing'].includes(s.status)) throw conflict('Server is already running', 'already_running');
@@ -1253,6 +1261,7 @@ export function stop(serverId: string, kill = false, manual = true): Promise<voi
 }
 
 export async function restart(serverId: string): Promise<void> {
+  assertMayStart(serverId);
   // Refuse before stopping: a blocked game must not be left stopped by a restart that cannot start it again.
   await assertServerCanStart(await loadServer(serverId));
   const wasUp = isRunning(serverId);

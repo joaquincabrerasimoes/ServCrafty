@@ -51,7 +51,8 @@ A self-hosted web panel for running and managing Minecraft servers. Each server 
 - Modpacks straight from Modrinth or CurseForge (itzg `MODRINTH` / `AUTO_CURSEFORGE`).
 - Create-server wizard: type, Minecraft version, searchable loader version, resources, and an initial Minecraft configuration (game mode, difficulty, MOTD, whitelist, ops, seed, resource pack and more) applied on the first start.
 - Optional LAN discovery for Java servers: players on the same network see them under "Scanning for games on your local network".
-- Server templates, and one-click clone.
+- Server templates, and one-click duplicates of a server, files included.
+- Update a Minecraft server to another version or move it to another type (for example Fabric to Soulshale), with a preview, a backup first, and matching mod and plugin versions.
 - Import and export: CurseForge manifest zip, Modrinth `.mrpack` and server-pack zip.
 
 **Live map**

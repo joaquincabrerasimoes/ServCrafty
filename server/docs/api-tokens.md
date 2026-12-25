@@ -494,6 +494,12 @@ curl -s -X PUT "$BASE/servers/$SID/properties" -H "$AUTH" -H "Content-Type: appl
 
 # clone, save as template, create from a template
 curl -s -X POST "$BASE/servers/$SID/clone" -H "$AUTH" -H "Content-Type: application/json" -d '{"name":"Survival copy"}'
+
+# move to another version or type: preview first, then change, then follow the job
+curl -s -X POST "$BASE/servers/$SID/change/preview" -H "$AUTH" -H "Content-Type: application/json" -d '{"type":"SOULSHALE","mcVersion":"LATEST"}'
+curl -s -X POST "$BASE/servers/$SID/change" -H "$AUTH" -H "Content-Type: application/json" -d '{"type":"SOULSHALE","mcVersion":"LATEST"}'
+curl -s "$BASE/servers/$SID/job" -H "$AUTH"
+
 curl -s -X POST "$BASE/servers/$SID/template" -H "$AUTH" -H "Content-Type: application/json" -d '{"name":"My template"}'
 curl -s -X POST "$BASE/templates/<templateId>/instantiate" -H "$AUTH" -H "Content-Type: application/json" -d '{"name":"From template","eula":true}'
 

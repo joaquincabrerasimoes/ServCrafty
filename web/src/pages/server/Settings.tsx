@@ -2,13 +2,15 @@ import { usePublicConfig } from '@/components/CopyAddress';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { HardDriveDownload, Plus, Save, Trash2, X } from 'lucide-react';
+import { ArrowRightLeft, ArrowUpCircle, CopyPlus, HardDriveDownload, Plus, Save, Trash2, X } from 'lucide-react';
 import { ApiError, serversApi, toIssues } from '@/api';
-import { useT } from '@/i18n';
+import { useT, type TKey } from '@/i18n';
 import { canManage, canOperate, isFull } from '@/lib/access';
 import { serverCaps } from '@/lib/games';
 import { qk } from '@/lib/queries';
 import { toast } from '@/stores/toast';
+import { canMigrate, ChangeServerDialog } from '@/components/ChangeServerDialog';
+import { DuplicateDialog } from '@/components/DuplicateDialog';
 import { confirm } from '@/components/feedback';
 import { Button, Field, IconButton, Section, Toggle } from '@/components/ui';
 import { WorldFormatField } from '../create/WorldFormatField';
@@ -26,16 +28,21 @@ import { SteamPorts } from './SteamPorts';
 import { ServerIconCard } from './ServerIconCard';
 import { useServerCtx } from './ServerLayout';
 
+/** Starts the form afresh when the server became another type (or world format) while the page was open. */
 export default function ServerSettings() {
+  const { server } = useServerCtx();
+  return <SettingsForm key={`${server.type}:${server.soulshale?.worldFormat ?? ''}`} />;
+}
+
+function SettingsForm() {
   const t = useT();
+  const [dialog, setDialog] = useState<'update' | 'migrate' | 'duplicate' | null>(null);
   const { installType } = usePublicConfig();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { server, def } = useServerCtx();
   const [form, setForm] = useState({
     name: server.name,
-    mcVersion: server.mcVersion,
-    loaderVersion: server.loaderVersion ?? '',
     memoryMb: server.memoryMb,
     cpu: server.cpu,
     diskMb: server.diskMb ?? '',
@@ -144,12 +151,6 @@ export default function ServerSettings() {
     try {
       await serversApi.update(server.id, {
         name: form.name.trim(),
-        ...(caps.hasJava
-          ? {
-              mcVersion: form.mcVersion.trim(),
-              loaderVersion: form.loaderVersion.trim() || null,
-            }
-          : {}),
         memoryMb: Number(form.memoryMb),
         cpu: Number(form.cpu),
         diskMb: form.diskMb === '' ? null : Number(form.diskMb),
@@ -202,21 +203,39 @@ export default function ServerSettings() {
 
   return (
     <div className="max-w-3xl space-y-4">
+      <Section title={t('change.sectionTitle')} description={t(caps.hasJava ? 'change.sectionBody' : 'change.sectionBodyOther')}>
+        <div className="flex flex-wrap items-center gap-2">
+          {caps.hasJava && (
+            <p className="mr-auto">
+              <span className="font-medium">{t(`type.${server.type}` as TKey)}</span>{' '}
+              <span className="font-mono text-sm text-muted">
+                {server.modpack?.versionName ?? (server.mcVersion === 'LATEST' ? t('wizard.latest') : server.mcVersion)}
+                {server.loaderVersion ? ` · ${server.loaderVersion}` : ''}
+              </span>
+            </p>
+          )}
+          {caps.hasJava && (
+            <Button variant="primary" onClick={() => setDialog('update')} icon={<ArrowUpCircle className="h-4 w-4" />}>
+              {t('change.update')}
+            </Button>
+          )}
+          {caps.hasJava && canMigrate(server.type) && (
+            <Button onClick={() => setDialog('migrate')} icon={<ArrowRightLeft className="h-4 w-4" />}>
+              {t('change.migrate')}
+            </Button>
+          )}
+          <Button onClick={() => setDialog('duplicate')} icon={<CopyPlus className="h-4 w-4" />}>
+            {t('duplicate.action')}
+          </Button>
+        </div>
+      </Section>
+      {(dialog === 'update' || dialog === 'migrate') && <ChangeServerDialog server={server} mode={dialog} onClose={() => setDialog(null)} />}
+      <DuplicateDialog server={server} open={dialog === 'duplicate'} onClose={() => setDialog(null)} />
       <Section title={t('settings.general')}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={t('server.name')} className="sm:col-span-2">
             <input className="input" value={form.name} onChange={(e) => set('name', e.target.value)} />
           </Field>
-          {caps.hasJava && (
-            <>
-              <Field label={t('server.mcVersion')} hint={t('settings.versionHint')}>
-                <input className="input font-mono" value={form.mcVersion} onChange={(e) => set('mcVersion', e.target.value)} />
-              </Field>
-              <Field label={t(server.type === 'SOULSHALE' ? 'soulshale.build' : 'server.loaderVersion')} hint={server.type === 'SOULSHALE' ? t('soulshale.buildEmptyHint') : undefined}>
-                <input className="input font-mono" value={form.loaderVersion} onChange={(e) => set('loaderVersion', e.target.value)} />
-              </Field>
-            </>
-          )}
           <Field
             label={t('server.memory') + ' (MB)'}
             error={checkMemory && memoryInvalid ? t('settings.memoryMin', { min: minMemoryMb }) : null}

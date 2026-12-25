@@ -140,7 +140,7 @@ Every tool is a normal API operation with a friendly name and exact argument val
 | Group | Tools |
 | --- | --- |
 | Identity and catalogue | `whoami`, `list_games`, `get_game`, `minecraft_versions`, `search_catalog` |
-| Servers | `list_servers`, `get_server`, `create_server`, `update_server`, `delete_server`, `clone_server`, `server_power`, `server_stats` |
+| Servers | `list_servers`, `get_server`, `create_server`, `update_server`, `delete_server`, `clone_server`, `preview_server_change`, `change_server`, `get_server_job`, `server_power`, `server_stats` |
 | Console and players | `get_logs`, `send_command`, `list_players`, `player_action`, `get_properties`, `set_properties` |
 | Files | `list_files`, `read_file`, `write_file`, `make_directory`, `rename_file`, `delete_file` |
 | Backups | `list_backups`, `create_backup`, `restore_backup`, `delete_backup` |

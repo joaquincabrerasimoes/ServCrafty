@@ -132,6 +132,17 @@ export async function getProject(id: string): Promise<CatalogProject> {
   };
 }
 
+/** Titles of several projects in one request, by id. */
+export async function projectTitles(ids: string[]): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  const unique = [...new Set(ids)];
+  for (let i = 0; i < unique.length; i += 100) {
+    const url = `${API}/projects?ids=${encodeURIComponent(JSON.stringify(unique.slice(i, i + 100)))}`;
+    for (const p of await fetchJson<MrProject[]>(url)) out[p.id] = p.title;
+  }
+  return out;
+}
+
 export function toCatalogVersion(v: MrVersion): CatalogVersion {
   return {
     source: 'modrinth',

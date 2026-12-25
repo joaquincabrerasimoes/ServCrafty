@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom';
 import clsx from 'clsx';
-import { Ban, Copy, Info } from 'lucide-react';
+import { Ban, CopyPlus, Info } from 'lucide-react';
 import type { GameSummary, Server } from '@/api/types';
 import { useT, type TKey } from '@/i18n';
 import { useServer } from '@/lib/queries';
@@ -9,7 +10,9 @@ import { serverCaps, variantLabel, type GameCaps } from '@/lib/games';
 import { hasWorkshop, isCs16, isL4d2, useServerGameDef, webuiFor } from '@/lib/gameDefs';
 import { GameBadge } from '@/components/GameBits';
 import { useLiveServer, type LiveServer } from '@/ws/live';
-import { Badge, ErrorState, Loading } from '@/components/ui';
+import { Badge, Button, ErrorState, Loading } from '@/components/ui';
+import { DuplicateDialog } from '@/components/DuplicateDialog';
+import { JobBanner } from '@/components/JobBanner';
 import { StatusBadge } from '@/components/StatusBadge';
 import { PowerButtons } from '@/components/PowerButtons';
 import { CopyAddress, usePublicServersHost } from '@/components/CopyAddress';
@@ -52,6 +55,7 @@ export default function ServerLayout() {
   const { pathname } = useLocation();
   const publicHost = usePublicServersHost();
   const { def, settled } = useServerGameDef(server);
+  const [duplicating, setDuplicating] = useState(false);
 
   if (isLoading) return <Loading />;
   if (error || !server) return <ErrorState error={error ?? new Error(t('server.notFound'))} onRetry={() => void refetch()} />;
@@ -98,15 +102,23 @@ export default function ServerLayout() {
               }}
             >
               {address}
-              <Copy className="h-3 w-3" />
+              <CopyPlus className="h-3 w-3" />
             </button>
           </div>
         </div>
         <div className="flex flex-wrap items-start gap-2">
           {canOperate(server.access) && <PowerButtons server={server} status={status} />}
           <CopyAddress server={server} />
+          {canManage(server.access) && (
+            <Button onClick={() => setDuplicating(true)} icon={<CopyPlus className="h-4 w-4" />}>
+              {t('duplicate.action')}
+            </Button>
+          )}
         </div>
       </div>
+
+      {duplicating && <DuplicateDialog server={server} open onClose={() => setDuplicating(false)} />}
+      <JobBanner key={server.id} serverId={server.id} />
 
       {server.gameBlocked ? (
         <div role="status" className="mb-5 flex gap-3 rounded-md border border-danger/30 bg-danger/5 px-4 py-3 text-sm">

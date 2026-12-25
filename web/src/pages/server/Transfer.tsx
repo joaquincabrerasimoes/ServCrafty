@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Copy, Download, LayoutTemplate, Upload } from 'lucide-react';
+import { CopyPlus, Download, LayoutTemplate, Upload } from 'lucide-react';
 import { serversApi, type ExportFormat } from '@/api';
 import { useT, type TKey } from '@/i18n';
 import { toast } from '@/stores/toast';
 import { Button, Field, Section, Toggle, buttonClass } from '@/components/ui';
+import { DuplicateDialog } from '@/components/DuplicateDialog';
 import { ImportDialog } from '@/components/ImportDialog';
 import { useServerCtx } from './ServerLayout';
 
@@ -13,28 +13,12 @@ const FORMATS: ExportFormat[] = ['curseforge', 'modrinth', 'serverpack'];
 
 export default function Transfer() {
   const t = useT();
-  const navigate = useNavigate();
   const qc = useQueryClient();
   const { server } = useServerCtx();
-  const [cloneName, setCloneName] = useState(`${server.name} copy`);
-  const [cloning, setCloning] = useState(false);
+  const [cloneOpen, setCloneOpen] = useState(false);
   const [tpl, setTpl] = useState({ name: server.name, description: '', shared: false });
   const [saving, setSaving] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
-
-  const clone = async () => {
-    setCloning(true);
-    try {
-      const s = await serversApi.clone(server.id, cloneName.trim());
-      await qc.invalidateQueries({ queryKey: ['servers'] });
-      toast.success(t('transfer.cloned'));
-      if (s?.id) navigate(`/servers/${s.id}`);
-    } catch (e) {
-      toast.error(e);
-    } finally {
-      setCloning(false);
-    }
-  };
 
   const saveTemplate = async () => {
     setSaving(true);
@@ -74,13 +58,10 @@ export default function Transfer() {
         </Button>
       </Section>
 
-      <Section title={t('transfer.clone')} description={t('transfer.cloneBody')}>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <input className="input" value={cloneName} onChange={(e) => setCloneName(e.target.value)} aria-label={t('server.name')} />
-          <Button variant="primary" disabled={!cloneName.trim()} loading={cloning} onClick={() => void clone()} icon={<Copy className="h-4 w-4" />}>
-            {t('transfer.cloneAction')}
-          </Button>
-        </div>
+      <Section title={t('duplicate.title')} description={t('duplicate.body')}>
+        <Button variant="primary" onClick={() => setCloneOpen(true)} icon={<CopyPlus className="h-4 w-4" />}>
+          {t('duplicate.action')}
+        </Button>
       </Section>
 
       <Section title={t('transfer.template')} description={t('transfer.templateBody')}>
@@ -99,6 +80,7 @@ export default function Transfer() {
           </div>
         </div>
       </Section>
+      <DuplicateDialog server={server} open={cloneOpen} onClose={() => setCloneOpen(false)} />
       <ImportDialog open={importOpen} onClose={() => setImportOpen(false)} />
     </div>
   );

@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Archive, Download, History, Plus, Trash2 } from 'lucide-react';
 import { serversApi } from '@/api';
 import type { Backup } from '@/api/types';
-import { useT } from '@/i18n';
+import { useT, type TKey } from '@/i18n';
 import { canManage } from '@/lib/access';
 import { formatBytes, formatDate, formatRelative } from '@/lib/format';
 import { toast } from '@/stores/toast';
@@ -38,7 +38,11 @@ export default function Backups() {
   };
 
   const restore = async (b: Backup) => {
-    const ok = await confirm({ title: t('backups.restoreTitle'), body: t('backups.restoreBody', { date: formatDate(b.createdAt) }), danger: true, confirmLabel: t('backups.restore') });
+    const ok = await confirm({ title: t('backups.restoreTitle'), body:
+        t('backups.restoreBody', { date: formatDate(b.createdAt) }) +
+        (b.serverType && (b.serverType !== server.type || b.mcVersion !== server.mcVersion)
+          ? ` ${t('backups.restoreVersion', { version: `${t(`type.${b.serverType}` as TKey)} ${b.mcVersion ?? ''}`.trim() })}`
+          : ''), danger: true, confirmLabel: t('backups.restore') });
     if (!ok) return;
     try {
       await serversApi.restoreBackup(server.id, b.id);
@@ -95,7 +99,9 @@ export default function Backups() {
                   <tr key={b.id}>
                     <td>
                       <div className="font-medium">{formatDate(b.createdAt)}</div>
-                      <div className="text-xs text-muted">{formatRelative(b.createdAt)}</div>
+                      <div className="text-xs text-muted">{formatRelative(b.createdAt)}
+                        {b.serverType && b.mcVersion ? ` · ${t(`type.${b.serverType}` as TKey)} ${b.mcVersion}` : ''}
+                      </div>
                     </td>
                     <td className="hidden sm:table-cell">
                       <Badge tone={b.kind === 'scheduled' ? 'accent' : 'neutral'}>{t(`backups.kind.${b.kind}`)}</Badge>

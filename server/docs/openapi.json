@@ -1259,9 +1259,9 @@
         "tags": [
           "Servers"
         ],
-        "summary": "Clone a server",
+        "summary": "Duplicate a server",
         "operationId": "post_servers_id_clone",
-        "description": "Requires **manager** access to the server. Needs the game to be granted/enabled like a creation.",
+        "description": "Requires **manager** access to the server. Needs the game to be granted/enabled like a creation. Settings and files are copied; the original may stay online. Schedules, webhooks, sharing, backups and auto-start are not copied, and SteamCMD servers copy only their settings. With `background: true` the answer comes at once and the copy is followed with `GET /servers/{id}/job` of the original; the copy cannot start until it is complete.",
         "parameters": [
           {
             "$ref": "#/components/parameters/ServerId"
@@ -1284,6 +1284,170 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PublicServer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/servers/{id}/job": {
+      "get": {
+        "tags": [
+          "Servers"
+        ],
+        "summary": "Latest background job",
+        "operationId": "get_servers_id_job",
+        "description": "Progress or outcome of the last duplicate or version/type change; `job` is null when there was none since the panel started. Requires **viewer** access.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ServerId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "job": {
+                      "nullable": true,
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/ServerJob"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/servers/{id}/change/preview": {
+      "post": {
+        "tags": [
+          "Servers"
+        ],
+        "summary": "Preview an update or migration",
+        "operationId": "post_servers_id_change_preview",
+        "description": "What a change of version or type would do to the world, mods and plugins. Changes nothing. Requires **manager** access; Minecraft servers only.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ServerId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangePlan"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/servers/{id}/change": {
+      "post": {
+        "tags": [
+          "Servers"
+        ],
+        "summary": "Update or migrate a server",
+        "operationId": "post_servers_id_change",
+        "description": "Changes the Minecraft version and/or the server type as a background job: stop, back up, mods/plugins, world folders, settings, image, and start again when it was running. Follow it with `GET /servers/{id}/job`. Answers 409 with the code of the first blocker (`world_downgrade`, `world_too_old`, `world_format_incompatible`) or `server_busy`. Requires **manager** access; Minecraft servers only.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ServerId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "job": {
+                      "$ref": "#/components/schemas/ServerJob"
+                    },
+                    "plan": {
+                      "$ref": "#/components/schemas/ChangePlan"
+                    }
+                  }
                 }
               }
             }
@@ -10753,6 +10917,11 @@
           },
           "port": {
             "type": "integer"
+          },
+          "background": {
+            "type": "boolean",
+            "default": false,
+            "description": "Answer at once and copy the files as a job of the original server."
           }
         },
         "required": [
@@ -11122,6 +11291,15 @@
             "format": "date-time"
           },
           "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "serverType": {
+            "type": "string",
+            "nullable": true,
+            "description": "Server type at that time; restoring brings it back."
+          },
+          "mcVersion": {
             "type": "string",
             "nullable": true
           }
@@ -13396,6 +13574,240 @@
         },
         "additionalProperties": false,
         "description": "Settings of SOULSHALE servers."
+      },
+      "ServerJob": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "duplicate",
+              "change"
+            ]
+          },
+          "serverId": {
+            "type": "string"
+          },
+          "targetId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Duplicate: the new server."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "running",
+              "done",
+              "failed"
+            ]
+          },
+          "step": {
+            "type": "string",
+            "nullable": true,
+            "description": "copying, stopping, backup, content, world, image, starting or restoring."
+          },
+          "error": {
+            "type": "string",
+            "nullable": true
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What was skipped or needs attention."
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "ChangeRequest": {
+        "type": "object",
+        "description": "Everything left out stays as it is.",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "New server type, e.g. SOULSHALE or PAPER. Not BEDROCK or a modpack type."
+          },
+          "mcVersion": {
+            "type": "string",
+            "description": "Minecraft version or LATEST."
+          },
+          "loaderVersion": {
+            "type": "string",
+            "nullable": true,
+            "description": "Loader or Soulshale build; null for the newest."
+          },
+          "modpackVersionId": {
+            "type": "string",
+            "description": "Modpack servers: catalogue id of another version of the same pack."
+          },
+          "soulshale": {
+            "type": "object",
+            "properties": {
+              "worldFormat": {
+                "type": "string",
+                "enum": [
+                  "soulshale",
+                  "anvil"
+                ]
+              }
+            }
+          },
+          "content": {
+            "type": "boolean",
+            "default": true,
+            "description": "Update, replace or turn off mods and plugins to match."
+          },
+          "backup": {
+            "type": "boolean",
+            "default": true,
+            "description": "Back up first. Without it a failed change cannot be undone."
+          },
+          "redownload": {
+            "type": "boolean",
+            "default": false,
+            "description": "Download the server files again even when the version stays the same."
+          }
+        }
+      },
+      "ChangePlan": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "mcVersion": {
+                "type": "string"
+              },
+              "resolvedVersion": {
+                "type": "string",
+                "nullable": true
+              },
+              "loaderVersion": {
+                "type": "string",
+                "nullable": true
+              }
+            }
+          },
+          "to": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "mcVersion": {
+                "type": "string"
+              },
+              "resolvedVersion": {
+                "type": "string",
+                "nullable": true
+              },
+              "loaderVersion": {
+                "type": "string",
+                "nullable": true
+              }
+            }
+          },
+          "worldVersion": {
+            "type": "string",
+            "nullable": true,
+            "description": "Minecraft version that last saved the world."
+          },
+          "blockers": {
+            "type": "array",
+            "description": "Reasons why the change is refused.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "mod_blocks",
+                "settings_not_moved",
+                "bluemap_unavailable",
+                "soulshale_beta",
+                "world_upgrade",
+                "world_version_unknown",
+                "catalog_incomplete",
+                "no_backup"
+              ]
+            }
+          },
+          "content": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "file": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "action": {
+                  "type": "string",
+                  "enum": [
+                    "keep",
+                    "update",
+                    "install",
+                    "disable",
+                    "unconfirmed",
+                    "unknown",
+                    "left"
+                  ]
+                },
+                "currentVersion": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "targetVersion": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "source": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "projectId": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "currentId": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "targetId": {
+                  "type": "string",
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
       }
     }
   }

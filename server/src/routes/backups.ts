@@ -7,6 +7,7 @@ import { parse } from '../lib/validation.js';
 import { loadServerFor } from '../services/access.js';
 import { audit } from '../services/audit.js';
 import * as backups from '../services/backups.js';
+import { assertNoJob } from '../services/jobs.js';
 
 type P = { Params: { id: string; bid: string } };
 
@@ -33,6 +34,7 @@ export default async function backupRoutes(app: FastifyInstance): Promise<void> 
     const user = requireUser(req);
     const { server } = await loadServerFor(user, req.params.id, 'manager');
     const b = await backups.getBackup(server.id, req.params.bid);
+    assertNoJob(server.id);
     await backups.restoreBackup(server, b);
     await audit(req, 'backup.restored', 'backup', b.id, { serverId: server.id });
     return { ok: true };

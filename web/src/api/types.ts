@@ -412,6 +412,42 @@ export interface FileEntry {
   modifiedAt?: string;
 }
 
+/** Background work on a server (duplicate, change of version or type). */
+export interface ServerJob {
+  id: string;
+  kind: 'duplicate' | 'change';
+  serverId: string;
+  targetId: string | null;
+  state: 'running' | 'done' | 'failed';
+  step: 'copying' | 'stopping' | 'backup' | 'content' | 'world' | 'image' | 'starting' | 'restoring' | null;
+  error: string | null;
+  notes: string[];
+  startedAt: string;
+  finishedAt: string | null;
+}
+
+export interface ChangeBody {
+  type?: ServerType;
+  mcVersion?: string;
+  loaderVersion?: string | null;
+  modpackVersionId?: string;
+  soulshale?: { worldFormat: WorldFormat };
+  content?: boolean;
+  backup?: boolean;
+  redownload?: boolean;
+}
+
+export type ContentAction = 'keep' | 'update' | 'install' | 'disable' | 'unconfirmed' | 'unknown' | 'left';
+export type ChangeWarning = 'mod_blocks' | 'settings_not_moved' | 'bluemap_unavailable' | 'soulshale_beta' | 'world_upgrade' | 'world_version_unknown' | 'catalog_incomplete' | 'no_backup';
+export interface ChangePlan {
+  from: { type: ServerType; mcVersion: string; loaderVersion: string | null };
+  to: { type: ServerType; mcVersion: string; resolvedVersion: string | null; loaderVersion: string | null };
+  worldVersion: string | null;
+  blockers: { code: string; message: string }[];
+  warnings: ChangeWarning[];
+  content: { file: string; name: string; action: ContentAction; currentVersion: string | null; targetVersion: string | null }[];
+}
+
 export interface Backup {
   id: string;
   serverId?: string;
@@ -421,6 +457,9 @@ export interface Backup {
   createdBy?: string | null;
   createdAt: string;
   note?: string | null;
+  /** What the server was at that time; restoring brings it back. Null for older backups. */
+  serverType?: ServerType | null;
+  mcVersion?: string | null;
 }
 
 export type ScheduleAction = 'restart' | 'command' | 'backup' | 'start' | 'stop';

@@ -9,7 +9,9 @@ import { gameOf } from '../lib/games.js';
 import { serverDir } from './docker.js';
 import { bus } from './events.js';
 import * as runtime from './runtime.js';
-import type { ServerRow } from './types.js';
+import type { SoulshaleConfig } from '../lib/soulshale.js';
+import type { ServerType } from '../lib/validation.js';
+import type { ModpackRef, ServerRow } from './types.js';
 
 export interface BackupRow {
   id: string;
@@ -20,7 +22,27 @@ export interface BackupRow {
   created_by: string | null;
   created_at: Date;
   note: string | null;
+  server_version: BackupVersion | null;
 }
+
+/** The settings the files of a backup belong to. Null for backups made before they were recorded. */
+export interface BackupVersion {
+  type: ServerType;
+  mcVersion: string;
+  loaderVersion: string | null;
+  modpack: ModpackRef | null;
+  javaArgs: string | null;
+  soulshale: SoulshaleConfig | null;
+}
+
+const versionOf = (s: ServerRow): BackupVersion => ({
+  type: s.type,
+  mcVersion: s.mc_version,
+  loaderVersion: s.loader_version,
+  modpack: s.modpack,
+  javaArgs: s.java_args,
+  soulshale: s.soulshale,
+});
 
 export function toPublicBackup(b: BackupRow & { created_by_name?: string | null }) {
   return {
@@ -33,6 +55,8 @@ export function toPublicBackup(b: BackupRow & { created_by_name?: string | null 
     createdByName: b.created_by_name ?? null,
     createdAt: b.created_at.toISOString(),
     note: b.note,
+    serverType: b.server_version?.type ?? null,
+    mcVersion: b.server_version?.mcVersion ?? null,
   };
 }
 
@@ -76,6 +100,33 @@ export function backupPath(b: BackupRow): string {
   return path.join(backupDir(b.server_id), path.basename(b.file));
 }
 
+/** Writes the world of a running server to disk and pauses saving. Returns what resumes it. */
+async function pauseSaves(server: ServerRow): Promise<() => Promise<void>> {
+  if (gameOf(server.type) === 'terraria') {
+    // No RCON save-off/on: ask Terraria to write the world (`save`) before its files are read.
+    await runtime.saveWorld(server.id);
+  } else if (runtime.getStatus(server.id) === 'running' && (await runtime.tryRcon(server.id, 'save-off')) !== null) {
+    await runtime.tryRcon(server.id, 'save-all flush');
+    await new Promise((r) => setTimeout(r, 2000));
+    return async () => void (await runtime.tryRcon(server.id, 'save-on'));
+  }
+  return async () => undefined;
+}
+
+/** Runs `fn` while the server's files are at rest: saving is paused and no backup or restore runs. */
+export async function withQuietFiles<T>(server: ServerRow, fn: () => Promise<T>): Promise<T> {
+  if (busy.has(server.id)) throw conflict('A backup or restore is already in progress', 'backup_in_progress');
+  busy.add(server.id);
+  let resume = async () => undefined as void;
+  try {
+    resume = await pauseSaves(server);
+    return await fn();
+  } finally {
+    await resume();
+    busy.delete(server.id);
+  }
+}
+
 /** Create a tar.gz of the server directory. World saving is paused via RCON while archiving. */
 export async function createBackup(
   server: ServerRow,
@@ -90,20 +141,11 @@ export async function createBackup(
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const fileName = `${stamp}-${kind}.tar.gz`;
   const file = path.join(dir, fileName);
-  let paused = false;
+  let resume = async () => undefined as void;
   try {
     await fsp.mkdir(dir, { recursive: true });
     await fsp.mkdir(serverDir(server.id), { recursive: true });
-    if (gameOf(server.type) === 'terraria') {
-      // No RCON save-off/on: ask Terraria to write the world (`save`) before archiving.
-      await runtime.saveWorld(server.id);
-    } else if (runtime.getStatus(server.id) === 'running') {
-      paused = (await runtime.tryRcon(server.id, 'save-off')) !== null;
-      if (paused) {
-        await runtime.tryRcon(server.id, 'save-all flush');
-        await new Promise((r) => setTimeout(r, 2000));
-      }
-    }
+    resume = await pauseSaves(server);
     runtime.systemLog(server.id, `[servcrafty] creating ${kind} backup ${fileName}`);
     await tar.c(
       {
@@ -117,8 +159,8 @@ export async function createBackup(
     );
     const size = (await fsp.stat(file)).size;
     const row = await queryOne<BackupRow>(
-      `INSERT INTO backups (server_id, file, size_bytes, kind, created_by, note) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
-      [server.id, fileName, size, kind, userId, note ?? null],
+      `INSERT INTO backups (server_id, file, size_bytes, kind, created_by, note, server_version) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+      [server.id, fileName, size, kind, userId, note ?? null, JSON.stringify(versionOf(server))],
     );
     runtime.systemLog(server.id, `[servcrafty] backup complete (${(size / 1048576).toFixed(1)} MB)`);
     bus.emit('notify', server.id, 'backup.created', { file: fileName, sizeBytes: size, kind });
@@ -129,7 +171,7 @@ export async function createBackup(
     bus.emit('notify', server.id, 'backup.failed', { error: errorMessage(err), kind });
     throw err;
   } finally {
-    if (paused) await runtime.tryRcon(server.id, 'save-on');
+    await resume();
     busy.delete(server.id);
   }
 }
@@ -152,7 +194,7 @@ export async function pruneBackups(serverId: string, keep: number, kind: 'schedu
 /**
  * Restore a backup: the server is stopped, its directory swapped for the archive
  * contents (the previous contents are kept until extraction succeeds), and restarted
- * if it was running.
+ * if it was running. The version and type the server had at the time of the backup come back too.
  */
 export async function restoreBackup(server: ServerRow, b: BackupRow): Promise<void> {
   if (busy.has(server.id)) throw conflict('A backup or restore is already in progress', 'backup_in_progress');
@@ -181,6 +223,14 @@ export async function restoreBackup(server: ServerRow, b: BackupRow): Promise<vo
           if (inArchive) continue;
           await fsp.rename(path.join(aside, d), path.join(dir, d)).catch(() => undefined);
         }
+      }
+      const v = b.server_version;
+      if (v && gameOf(v.type) === gameOf(server.type)) {
+        // The files belong to that version and type; another one could damage or not even see the world.
+        await query(
+          `UPDATE servers SET type=$2, mc_version=$3, loader_version=$4, modpack=$5, java_args=$6, soulshale=$7 WHERE id=$1`,
+          [server.id, v.type, v.mcVersion, v.loaderVersion, v.modpack && JSON.stringify(v.modpack), v.javaArgs, v.soulshale && JSON.stringify(v.soulshale)],
+        );
       }
       await fsp.rm(aside, { recursive: true, force: true });
     } catch (err) {

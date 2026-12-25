@@ -6,6 +6,8 @@ import type {
   BluemapPublicLink,
   BluemapStatus,
   CatalogSource,
+  ChangeBody,
+  ChangePlan,
   CreateServerBody,
   FileEntry,
   InstalledMod,
@@ -17,6 +19,7 @@ import type {
   PowerAction,
   Schedule,
   Server,
+  ServerJob,
   Share,
   ShareLevel,
   Stats,
@@ -218,7 +221,11 @@ export const serversApi = {
   deleteBluemapMarker: (id: string, markerId: string) => api.del<void>(`${s(id)}/bluemap/markers/${encodeURIComponent(markerId)}`),
 
   // Clone / templates / export / import
-  clone: (id: string, name: string) => api.post<Server>(`${s(id)}/clone`, { name }),
+  /** Returns the new server at once; its files are copied by a job of the original. */
+  clone: (id: string, name: string) => api.post<Server>(`${s(id)}/clone`, { name, background: true }),
+  job: async (id: string) => (await api.get<{ job: ServerJob | null }>(`${s(id)}/job`)).job,
+  previewChange: (id: string, body: ChangeBody) => api.post<ChangePlan>(`${s(id)}/change/preview`, body),
+  change: (id: string, body: ChangeBody) => api.post<{ job: ServerJob; plan: ChangePlan }>(`${s(id)}/change`, body),
   saveTemplate: (id: string, body: { name: string; description?: string; shared?: boolean }) =>
     api.post<Template>(`${s(id)}/template`, body),
   exportUrl: (id: string, format: ExportFormat) => downloadUrl(`${s(id)}/export`, { format }),
