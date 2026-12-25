@@ -4,6 +4,7 @@ import type pg from 'pg';
 import { z } from 'zod';
 import { config } from '../config.js';
 import { query, queryOne, tx } from '../db/pool.js';
+import { ACTIVE_SQL } from '../lib/capacity.js';
 import { randomPassword } from '../lib/crypto.js';
 import { badRequest, conflict, errorMessage, notFound } from '../lib/errors.js';
 import { dropBluemapData } from './bluemap.js';
@@ -33,7 +34,7 @@ import { allocatePortGroups, allocatePorts } from './portAlloc.js';
 import { ensureSteamPorts } from './steamPorts.js';
 import * as runtime from './runtime.js';
 import type { ModpackRef, ServerRow, UserRow } from './types.js';
-import { assertHostCap } from './globalLimits.js';
+import { assertHostCap, lockCapacity } from './globalLimits.js';
 import { assertQuota, getUser } from './users.js';
 
 export const modpackSchema = z
@@ -315,12 +316,16 @@ export async function updateServer(actor: UserRow, server: ServerRow, patch: Upd
     const cpu = patch.cpu ?? server.cpu;
     const diskMb = patch.diskMb !== undefined ? patch.diskMb : server.disk_mb;
     if (patch.memoryMb !== undefined || patch.cpu !== undefined || patch.diskMb !== undefined) {
+      // Under the lock, so a start at the same moment is either seen here or sees the new values.
+      await lockCapacity(client);
+      const now = await client.query<{ active: boolean }>(`SELECT ${ACTIVE_SQL} AS active FROM servers WHERE id = $1`, [server.id]);
+      const active = now.rows[0]?.active ?? false;
       // Admins may exceed a user's quota when editing on their behalf.
-      if (actor.role !== 'admin') await assertQuota(owner, { memoryMb, cpu, diskMb }, server.id, client);
+      if (actor.role !== 'admin') await assertQuota(owner, { memoryMb, cpu, diskMb }, server.id, client, active);
       // The host's own capacity binds everyone, admins included.
       await assertHostCap(
         { memoryMb, cpu, diskMb },
-        { client, excludeServerId: server.id, current: { memoryMb: server.memory_mb, cpu: server.cpu, diskMb: server.disk_mb } },
+        { client, excludeServerId: server.id, active, current: { memoryMb: server.memory_mb, cpu: server.cpu, diskMb: server.disk_mb } },
       );
     }
     let port = server.port;

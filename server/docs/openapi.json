@@ -752,7 +752,7 @@
         ],
         "summary": "Start, stop, restart or kill",
         "operationId": "post_servers_id_power",
-        "description": "Requires **operator** access to the server. `start` and `restart` return after ~150 ms while the container comes up in the background: poll `GET /servers/{id}/stats` or use the WebSocket for the status. `stop` waits for the graceful stop. Conflicts: 409 `game_disabled` (v0.3.2).",
+        "description": "Requires **operator** access to the server. `start` and `restart` return after ~150 ms while the container comes up in the background: poll `GET /servers/{id}/stats` or use the WebSocket for the status. `stop` waits for the graceful stop. 400 `quota_exceeded` / `host_capacity_exceeded` when the running servers leave too little memory or CPU for a start. Conflicts: 409 `game_disabled` (v0.3.2).",
         "parameters": [
           {
             "$ref": "#/components/parameters/ServerId"
@@ -9393,7 +9393,7 @@
               "usage": {
                 "type": "object",
                 "additionalProperties": true,
-                "description": "What all servers use together."
+                "description": "What all servers use together; memory and CPU of running servers only."
               }
             }
           }

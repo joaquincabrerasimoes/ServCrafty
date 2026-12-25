@@ -2,6 +2,7 @@ import { config } from '../config.js';
 import { query, queryOne, type Queryable } from '../db/pool.js';
 import { hashPassword } from '../auth/passwords.js';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
+import { ACTIVE_SQL, shortage } from '../lib/capacity.js';
 import type { Quotas, Role, UserRow } from './types.js';
 
 export async function getUser(id: string): Promise<UserRow> {
@@ -78,8 +79,8 @@ export interface QuotaUsage {
 
 export async function quotaUsage(userId: string, excludeServerId?: string, client?: Queryable): Promise<QuotaUsage> {
   const r = await queryOne<{ servers: number; ram: number; cpu: number; disk: number }>(
-    `SELECT count(*)::int AS servers, coalesce(sum(memory_mb), 0)::int AS ram,
-            coalesce(sum(cpu), 0)::float8 AS cpu, coalesce(sum(coalesce(disk_mb, 0)), 0)::int AS disk
+    `SELECT count(*)::int AS servers, coalesce(sum(memory_mb) FILTER (WHERE ${ACTIVE_SQL}), 0)::int AS ram,
+            coalesce(sum(cpu) FILTER (WHERE ${ACTIVE_SQL}), 0)::float8 AS cpu, coalesce(sum(coalesce(disk_mb, 0)), 0)::int AS disk
      FROM servers WHERE owner_id = $1 AND id::text <> $2`,
     [userId, excludeServerId ?? ''],
     client,
@@ -89,13 +90,15 @@ export async function quotaUsage(userId: string, excludeServerId?: string, clien
 
 /**
  * Enforce owner's quotas for a prospective server config. `excludeServerId` is the
- * server being updated (its current allocation is not counted).
+ * server being updated (its current allocation is not counted). RAM and CPU of the owner's other running servers
+ * only count when this one is `active`; otherwise it must just fit by itself, and the start checks the rest.
  */
 export async function assertQuota(
   owner: UserRow,
   want: { memoryMb: number; cpu: number; diskMb: number | null },
   excludeServerId?: string,
   client?: Queryable,
+  active = false,
 ): Promise<void> {
   const usage = await quotaUsage(owner.id, excludeServerId, client);
   const fail = (what: string) => {
@@ -103,10 +106,8 @@ export async function assertQuota(
   };
   if (owner.max_servers != null && !excludeServerId && usage.servers + 1 > owner.max_servers)
     fail(`max ${owner.max_servers} servers`);
-  if (owner.max_ram_mb != null && usage.ram_mb + want.memoryMb > owner.max_ram_mb)
-    fail(`RAM ${usage.ram_mb + want.memoryMb} MB > ${owner.max_ram_mb} MB`);
-  if (owner.max_cpu != null && usage.cpu + want.cpu > owner.max_cpu + 1e-9)
-    fail(`CPU ${(usage.cpu + want.cpu).toFixed(2)} > ${owner.max_cpu} cores`);
+  const short = shortage(want, active ? { memoryMb: usage.ram_mb, cpu: usage.cpu } : { memoryMb: 0, cpu: 0 }, { maxRamMb: owner.max_ram_mb, maxCpu: owner.max_cpu });
+  if (short) fail(short);
   if (owner.max_disk_mb != null) {
     if (want.diskMb == null) fail('a disk limit is required because your account has a disk quota');
     else if (usage.disk_mb + want.diskMb > owner.max_disk_mb)

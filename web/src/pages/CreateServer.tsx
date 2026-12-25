@@ -6,7 +6,7 @@ import { ArrowLeft, ArrowRight, Ban, Check, Download, Gamepad2, Lock, Pickaxe, R
 import { ApiError, accountApi, authApi, catalogApi, serversApi } from '@/api';
 import type { CatalogProject, CatalogVersion, CreateServerBody, Game, GameKey, GameSummary, ServerType, WorldFormat } from '@/api/types';
 import { useT, type TKey } from '@/i18n';
-import { quotaRows } from '@/lib/quota';
+import { quotaRows, serverMax } from '@/lib/quota';
 import { toast } from '@/stores/toast';
 import { formatDate, formatMb } from '@/lib/format';
 import { qk } from '@/lib/queries';
@@ -343,18 +343,14 @@ export default function CreateServer() {
   const steamErrors = useMemo(() => (steam ? validateSteam(steamVars, steamVals, t) : {}), [steam, steamVars, steamVals, t]);
 
   const quota = useQuery({ queryKey: qk.quota, queryFn: accountApi.quota, staleTime: 30_000 });
-  // Each row already folds in the host-wide cap, so "free" is what this user can really still take.
-  const rows = quota.data ? quotaRows(quota.data) : null;
-  const ramRow = rows?.find((r) => r.key === 'ram');
-  const cpuRow = rows?.find((r) => r.key === 'cpu');
-  const serversRow = rows?.find((r) => r.key === 'servers');
-  const freeOf = (r?: { max: number | null; used: number }) => (r && r.max !== null ? Math.max(0, r.max - r.used) : null);
-  const freeRamMb = freeOf(ramRow);
-  const freeCpu = freeOf(cpuRow);
+  // Each limit already folds in the host-wide cap.
+  const serversRow = quota.data ? quotaRows(quota.data).find((r) => r.key === 'servers') : undefined;
+  const ramLimit = quota.data ? serverMax(quota.data, 'ram') : null;
+  const cpuLimit = quota.data ? serverMax(quota.data, 'cpu') : null;
   const ramQuotaError =
-    freeRamMb !== null && memoryMb > freeRamMb ? t(ramRow?.hostBound ? 'wizard.hostRam' : 'wizard.quotaRam', { free: formatMb(freeRamMb) }) : null;
+    ramLimit && ramLimit.max !== null && memoryMb > ramLimit.max ? t(ramLimit.hostBound ? 'wizard.hostRam' : 'wizard.quotaRam', { max: formatMb(ramLimit.max) }) : null;
   const cpuQuotaError =
-    freeCpu !== null && cpu > freeCpu ? t(cpuRow?.hostBound ? 'wizard.hostCpu' : 'wizard.quotaCpu', { free: Math.round(freeCpu * 10) / 10 }) : null;
+    cpuLimit && cpuLimit.max !== null && cpu > cpuLimit.max ? t(cpuLimit.hostBound ? 'wizard.hostCpu' : 'wizard.quotaCpu', { max: cpuLimit.max }) : null;
   const serversQuotaFull = !!serversRow && serversRow.max !== null && serversRow.used >= serversRow.max;
 
   const modpack = isModpack(type);
@@ -744,7 +740,7 @@ export default function CreateServer() {
                     ? t('soulshale.memoryHint')
                     : undefined
             }
-            maxMb={Math.max(minMemoryMb, Math.min(MEMORY_API_MAX_MB, freeRamMb ?? MEMORY_API_MAX_MB))}
+            maxMb={Math.max(minMemoryMb, Math.min(MEMORY_API_MAX_MB, ramLimit?.max ?? MEMORY_API_MAX_MB))}
             quotaError={ramQuotaError}
           />
           <div className={clsx('grid gap-4', steam ? 'sm:grid-cols-2' : 'sm:grid-cols-3')}>

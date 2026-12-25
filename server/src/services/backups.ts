@@ -192,5 +192,5 @@ export async function restoreBackup(server: ServerRow, b: BackupRow): Promise<vo
   } finally {
     busy.delete(server.id);
   }
-  if (wasRunning) await runtime.start(server.id);
+  if (wasRunning) await runtime.start(server.id, { keepsShare: true });
 }

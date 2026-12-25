@@ -5,6 +5,7 @@ import { hashPassword, PASSWORD_MIN } from '../auth/passwords.js';
 import { requireAdmin, requireUser } from '../auth/plugin.js';
 import { deleteUserSessions } from '../auth/sessions.js';
 import { badRequest, conflict } from '../lib/errors.js';
+import { ACTIVE_SQL } from '../lib/capacity.js';
 import { idParam, parse, quotaInt, quotaNum } from '../lib/validation.js';
 import { audit } from '../services/audit.js';
 import { toPublicUser, type UserRow } from '../services/types.js';
@@ -39,8 +40,8 @@ export default async function userRoutes(app: FastifyInstance): Promise<void> {
   app.get('/users', async (req) => {
     requireAdmin(req);
     const rows = await query<UserRow & { servers: number; ram: number; cpu: number; disk: number }>(
-      `SELECT u.*, count(s.id)::int AS servers, coalesce(sum(s.memory_mb),0)::int AS ram,
-              coalesce(sum(s.cpu),0)::float8 AS cpu, coalesce(sum(coalesce(s.disk_mb,0)),0)::int AS disk
+      `SELECT u.*, count(s.id)::int AS servers, coalesce(sum(s.memory_mb) FILTER (WHERE s.${ACTIVE_SQL}),0)::int AS ram,
+              coalesce(sum(s.cpu) FILTER (WHERE s.${ACTIVE_SQL}),0)::float8 AS cpu, coalesce(sum(coalesce(s.disk_mb,0)),0)::int AS disk
        FROM users u LEFT JOIN servers s ON s.owner_id = u.id GROUP BY u.id ORDER BY u.created_at`,
     );
     const granted = await allowedGamesByUser();

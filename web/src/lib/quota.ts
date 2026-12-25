@@ -34,3 +34,13 @@ export function quotaRows(q: QuotaResponse): QuotaRow[] {
     pick('disk', l.maxDiskMb, u.disk_mb, h?.limits.maxDiskMb, h?.usage.disk_mb ?? 0),
   ];
 }
+
+/**
+ * The most memory or CPU one server may be given. What other servers use does not matter here: only running
+ * servers take a share, which is checked when a server starts.
+ */
+export function serverMax(q: QuotaResponse, key: 'ram' | 'cpu'): { max: number | null; hostBound: boolean } {
+  const field = key === 'ram' ? 'maxRamMb' : 'maxCpu';
+  const max = effectiveMax(q.limits[field], 0, q.host?.limits[field], 0);
+  return { max, hostBound: max !== null && (q.limits[field] == null || max < Number(q.limits[field])) };
+}

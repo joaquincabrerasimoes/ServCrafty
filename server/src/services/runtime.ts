@@ -41,6 +41,7 @@ import { prepareBluemap, watchBluemapMaps } from './bluemap.js';
 import { bus } from './events.js';
 import { getDefinition } from './gameDefinitions.js';
 import { assertServerCanStart } from './gameAccess.js';
+import { isCapacityError, reserveCapacity } from './globalLimits.js';
 import { ensureSteamPorts } from './steamPorts.js';
 import { recordAttempt } from './joinAttempts.js';
 import { RconClient, stripFormatting } from './rcon.js';
@@ -1074,7 +1075,11 @@ function resetRuntime(s: RuntimeState): void {
   s.steam = null;
 }
 
-export function start(serverId: string): Promise<void> {
+/**
+ * `keepsShare`: the server was up a moment ago and the panel only stopped it to start it again, so it keeps its
+ * share of the memory and CPU limits instead of being left stopped by them.
+ */
+export function start(serverId: string, opts: { keepsShare?: boolean } = {}): Promise<void> {
   return withLock(serverId, async () => {
     let server = await loadServer(serverId);
     const s = state(serverId);
@@ -1095,15 +1100,23 @@ export function start(serverId: string): Promise<void> {
       systemLog(serverId, '[servcrafty] generated values for new secret settings (see Settings)');
     }
     await fsp.mkdir(serverDir(serverId), { recursive: true });
+    if (!opts.keepsShare) {
+      try {
+        await reserveCapacity(serverId);
+      } catch (err) {
+        if (isCapacityError(err)) systemLog(serverId, `[servcrafty] not started: ${errorMessage(err)}`);
+        throw err;
+      }
+    }
     s.game = gameOf(server.type);
     s.expectedStop = false;
     s.stopRequested = false;
     s.logs = [];
     s.logTimes = [];
     s.version = null;
-    await query('UPDATE servers SET stopped_by_user=false WHERE id=$1', [serverId]);
     await setStatus(serverId, 'starting');
     try {
+      await query('UPDATE servers SET stopped_by_user=false WHERE id=$1', [serverId]);
       // The previous container (if still alive) is force-removed when the new one is created. Its
       // `die` event (exit 137) must not be mistaken for a crash that triggers an auto-restart.
       if (server.container_id) retiredContainers.add(server.container_id);
@@ -1242,8 +1255,9 @@ export function stop(serverId: string, kill = false, manual = true): Promise<voi
 export async function restart(serverId: string): Promise<void> {
   // Refuse before stopping: a blocked game must not be left stopped by a restart that cannot start it again.
   await assertServerCanStart(await loadServer(serverId));
+  const wasUp = isRunning(serverId);
   await stop(serverId);
-  await start(serverId);
+  await start(serverId, { keepsShare: wasUp });
 }
 
 export async function power(serverId: string, action: 'start' | 'stop' | 'restart' | 'kill'): Promise<void> {
@@ -1298,7 +1312,7 @@ async function restartAfterExit(server: ServerRow, s: RuntimeState): Promise<voi
     return;
   }
   systemLog(server.id, '[servcrafty] the server asked for a restart');
-  start(server.id)
+  start(server.id, { keepsShare: true })
     .then(() => bus.emit('notify', server.id, 'server.restarted', { reason: 'requested' }))
     .catch((err: unknown) => log.error({ err, serverId: server.id }, 'requested restart failed'));
 }

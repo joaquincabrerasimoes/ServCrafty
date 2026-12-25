@@ -30,7 +30,7 @@ const stripe: Record<ServerStatus, string> = {
 
 function QuotaStrip() {
   const t = useT();
-  const { data } = useQuery({ queryKey: qk.quota, queryFn: accountApi.quota });
+  const { data } = useQuery({ queryKey: qk.quota, queryFn: accountApi.quota, refetchInterval: 10_000 }); // memory and CPU follow the running servers
   if (!data) return null;
   const fmts = { servers: (n: number) => formatNumber(n), ram: formatMb, cpu: (n: number) => formatNumber(n, 1), disk: formatMb };
   const items = quotaRows(data).map((r) => ({ label: t(`quota.${r.key}`), used: r.used, max: r.max, fmt: fmts[r.key], hostBound: r.hostBound }));

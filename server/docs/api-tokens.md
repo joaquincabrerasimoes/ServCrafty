@@ -130,7 +130,7 @@ Every error has the same shape:
 | `200` | OK | |
 | `201` | Created (servers, backups, schedules, webhooks, templates) | |
 | `202` | Accepted (admin self-update, rollback) | |
-| `400` | Invalid input or an option the game does not support | `validation_error`, `invalid_json`, `unsupported_game`, `invalid_minecraft_config`, `invalid_terraria_config`, `invalid_steam_config`, `quota_exceeded`, `multipart_required`, `invalid_cron`, `unsupported` |
+| `400` | Invalid input or an option the game does not support | `validation_error`, `invalid_json`, `unsupported_game`, `invalid_minecraft_config`, `invalid_terraria_config`, `invalid_steam_config`, `quota_exceeded`, `host_capacity_exceeded`, `multipart_required`, `invalid_cron`, `unsupported` |
 | `401` | No / invalid / expired token, or LAN-only block | `unauthorized`, `mfa_required` (cookie sessions only) |
 | `403` | Authenticated but not allowed | `insufficient_access`, `admin_required`, `session_required`, `game_not_allowed` |
 | `404` | Does not exist, **or you have no access to it** | `server_not_found`, `backup_not_found`, `not_found` |
@@ -163,7 +163,7 @@ Rate limits, as they really are:
 - Login attempts: 10 per 5 minutes per address and username. Second-factor attempts: 10 per 5 minutes per login. Update checks (`POST /admin/update/check`): 6 per 10 minutes per user.
 - When a limit is hit you receive `429` with code `rate_limited`; the `message` says how many seconds to wait. No `Retry-After` header is sent.
 
-Size limits: JSON bodies up to 12 MiB; text files edited through `/files/content` up to 5 MiB; uploaded files up to 8 GiB each (50 per request); Terraria world imports up to 256 MiB. Quotas (servers, RAM, CPU, disk) set by the administrator apply to API calls exactly like the UI: breaking one gives `400 quota_exceeded`.
+Size limits: JSON bodies up to 12 MiB; text files edited through `/files/content` up to 5 MiB; uploaded files up to 8 GiB each (50 per request); Terraria world imports up to 256 MiB. Quotas (servers, RAM, CPU, disk) set by the administrator apply to API calls exactly like the UI: breaking one gives `400 quota_exceeded`. RAM and CPU count only while a server is running, so a `start` can also be refused with it (or with `host_capacity_exceeded`).
 
 ---
 
@@ -715,7 +715,7 @@ await fetch(`${BASE}/servers/${server.id}/files/upload?path=`, {
 | `400 bluemap_db_unreachable` / `bluemap_db_privileges` / `bluemap_eula_required` | BlueMap setup: the database host is `localhost` (set the BlueMap database address in Admin > Settings), the panel's database user lacks `CREATEROLE`/`CREATE`, or `acceptDownload: true` was missing. |
 | `409 server_running` | The action (delete or reset BlueMap data) needs the server stopped. |
 | `409 not_running` | Console commands need a running server. Start it and wait for `running`. |
-| `409 no_free_ports` / `400 quota_exceeded` | Port pool exhausted / your quota or the host limits are used up. Delete a server or ask an admin. |
+| `409 no_free_ports` / `400 quota_exceeded` | Port pool exhausted / your quota or the host limits are used up. For RAM and CPU stop a running server; otherwise delete one or ask an admin. |
 | `400 validation_error` | Read `message` (first problem) and `error.details` (all issues). Common: `memoryMb` below 512 (or the game's minimum), missing `eula: true`. |
 | `400 unsupported_game` | A field from another game (for example `javaArgs` on a Terraria server). |
 | `400 invalid_steam_config` | Unknown variable, wrong type or out-of-range value in `steam.vars`; see `GET /games` for the game's `variables`. |

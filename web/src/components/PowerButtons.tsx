@@ -29,6 +29,7 @@ export function PowerButtons({ server, status, compact }: { server: Server; stat
       await serversApi.power(server.id, action);
       toast.info(t(`power.sent.${action}`));
       void qc.invalidateQueries({ queryKey: ['servers'] });
+      void qc.invalidateQueries({ queryKey: ['quota'] });
     } catch (e) {
       toast.error(e);
     } finally {
