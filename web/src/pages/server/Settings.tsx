@@ -11,6 +11,7 @@ import { qk } from '@/lib/queries';
 import { toast } from '@/stores/toast';
 import { confirm } from '@/components/feedback';
 import { Button, Field, IconButton, Section, Toggle } from '@/components/ui';
+import { WorldFormatField } from '../create/WorldFormatField';
 import { LanAnnounceField } from '../create/LanAnnounceField';
 import { TerrariaConfigFields } from '../create/TerrariaConfigStep';
 import { toTerrariaPatch, trFromConfig, validateTr, type TrForm } from '../create/terrariaForm';
@@ -43,6 +44,7 @@ export default function ServerSettings() {
     autoRestart: server.autoRestart ?? false,
     autoStart: server.autoStart ?? false,
     lanAnnounce: server.lanAnnounce ?? false,
+    worldFormat: server.soulshale?.worldFormat ?? 'soulshale',
   });
   const [env, setEnv] = useState<Array<[string, string]>>(Object.entries(server.env ?? {}));
   const [saving, setSaving] = useState(false);
@@ -152,7 +154,8 @@ export default function ServerSettings() {
         cpu: Number(form.cpu),
         diskMb: form.diskMb === '' ? null : Number(form.diskMb),
         ...(steam ? {} : { port: Number(form.port) }),
-        ...(caps.hasJava ? { javaArgs: form.javaArgs.trim() || null } : {}),
+        ...(caps.hasWorldFormat ? { soulshale: { worldFormat: form.worldFormat } } : {}),
+        ...(caps.hasJavaArgs ? { javaArgs: form.javaArgs.trim() || null } : {}),
         autoRestart: form.autoRestart,
         autoStart: form.autoStart,
         ...(caps.hasJava && server.type !== 'BEDROCK' ? { lanAnnounce: form.lanAnnounce } : {}),
@@ -209,7 +212,7 @@ export default function ServerSettings() {
               <Field label={t('server.mcVersion')} hint={t('settings.versionHint')}>
                 <input className="input font-mono" value={form.mcVersion} onChange={(e) => set('mcVersion', e.target.value)} />
               </Field>
-              <Field label={t('server.loaderVersion')}>
+              <Field label={t(server.type === 'SOULSHALE' ? 'soulshale.build' : 'server.loaderVersion')} hint={server.type === 'SOULSHALE' ? t('soulshale.buildEmptyHint') : undefined}>
                 <input className="input font-mono" value={form.loaderVersion} onChange={(e) => set('loaderVersion', e.target.value)} />
               </Field>
             </>
@@ -239,7 +242,12 @@ export default function ServerSettings() {
               <input className="input" type="number" min={1} max={65535} value={form.port} onChange={(e) => set('port', Number(e.target.value))} />
             </Field>
           )}
-          {caps.hasJava && (
+          {caps.hasWorldFormat && (
+            <div className="sm:col-span-2">
+              <WorldFormatField value={form.worldFormat} onChange={(v) => set('worldFormat', v)} saved={server.soulshale?.worldFormat ?? 'soulshale'} />
+            </div>
+          )}
+          {caps.hasJavaArgs && (
             <Field label={t('server.javaArgs')} className="sm:col-span-2" hint={t('settings.javaArgsHint')}>
               <input className="input font-mono text-[13px]" value={form.javaArgs} onChange={(e) => set('javaArgs', e.target.value)} placeholder="-XX:+UseG1GC" />
             </Field>

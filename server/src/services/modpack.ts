@@ -20,7 +20,7 @@ export type ExportFormat = 'curseforge' | 'modrinth' | 'serverpack';
 
 /** Client-relevant folders copied into modpack overrides. */
 const OVERRIDE_DIRS = ['config', 'defaultconfigs', 'kubejs', 'scripts', 'global_packs', 'resourcepacks', 'shaderpacks'];
-const SERVERPACK_EXCLUDE_TOP = new Set(['logs', 'crash-reports', '.cache', 'libraries', 'versions', '.fabric', 'cache', 'debug']);
+const SERVERPACK_EXCLUDE_TOP = new Set(['logs', 'crash-reports', '.cache', 'libraries', 'versions', '.fabric', 'cache', 'debug', 'world-format-backup']);
 
 function safeName(s: string): string {
   return s.replace(/[^A-Za-z0-9._ -]+/g, '_').trim() || 'server';

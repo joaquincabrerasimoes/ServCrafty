@@ -6,6 +6,7 @@ import * as mr from '../catalog/modrinth.js';
 import { badRequest, notFound } from '../lib/errors.js';
 import { curseforgeFingerprint, hashFile, readJson, writeJsonAtomic } from '../lib/fsutil.js';
 import { downloadFile } from '../lib/http.js';
+import { isSoulshaleType } from '../lib/soulshale.js';
 import { assertFileName } from '../lib/safePath.js';
 import { serverDir } from './docker.js';
 import { contentDirFor, modrinthLoaderFor, type ServerRow } from './types.js';
@@ -38,6 +39,16 @@ function contentDir(server: ServerRow): { abs: string; kind: 'mods' | 'plugins' 
   return { abs: path.join(serverDir(server.id), kind), kind };
 }
 
+/** Mod/plugin files a server loads: jars, and on Soulshale also its native (`.soul`) and WebAssembly plugins. */
+export function isContentFile(type: ServerRow['type'], name: string): boolean {
+  return (isSoulshaleType(type) ? /\.(jar|soul|wasm)(\.disabled)?$/i : /\.jar(\.disabled)?$/i).test(name);
+}
+
+/** Path of a content file. Soulshale reads WebAssembly plugins from `plugins/wasm/`. */
+function contentPath(server: ServerRow, abs: string, name: string): string {
+  return isSoulshaleType(server.type) && /\.wasm(\.disabled)?$/i.test(name) ? path.join(abs, 'wasm', name) : path.join(abs, name);
+}
+
 const metaPath = (server: ServerRow) => path.join(serverDir(server.id), META_FILE);
 const readMeta = (server: ServerRow) => readJson<MetaMap>(metaPath(server), {});
 const writeMeta = (server: ServerRow, m: MetaMap) => writeJsonAtomic(metaPath(server), m);
@@ -58,10 +69,15 @@ export async function listMods(server: ServerRow): Promise<{ kind: 'mods' | 'plu
   } catch {
     /* none yet */
   }
+  if (isSoulshaleType(server.type)) {
+    names = names.filter((n) => !/\.wasm(\.disabled)?$/i.test(n)); // only loaded from wasm/
+    const wasm = await fsp.readdir(path.join(abs, 'wasm')).catch(() => [] as string[]);
+    names.push(...wasm.filter((n) => /\.wasm(\.disabled)?$/i.test(n)));
+  }
   const mods: InstalledMod[] = [];
   for (const name of names) {
-    if (!/\.jar(\.disabled)?$/i.test(name)) continue;
-    const st = await fsp.stat(path.join(abs, name)).catch(() => null);
+    if (!isContentFile(server.type, name)) continue;
+    const st = await fsp.stat(contentPath(server, abs, name)).catch(() => null);
     if (!st?.isFile()) continue;
     const base = name.replace(/\.disabled$/i, '');
     mods.push({
@@ -242,9 +258,9 @@ export async function installMod(
 
 export async function deleteMod(server: ServerRow, file: string): Promise<void> {
   assertFileName(file);
-  if (!/\.jar(\.disabled)?$/i.test(file)) throw badRequest('Not a mod file', 'invalid_name');
+  if (!isContentFile(server.type, file)) throw badRequest('Not a mod file', 'invalid_name');
   const { abs } = contentDir(server);
-  const p = path.join(abs, file);
+  const p = contentPath(server, abs, file);
   try {
     await fsp.access(p);
   } catch {
@@ -262,12 +278,12 @@ export async function toggleMod(server: ServerRow, file: string, enabled: boolea
   const { abs } = contentDir(server);
   const base = file.replace(/\.disabled$/i, '');
   const target = enabled ? base : `${base}.disabled`;
-  const exists = (f: string) => fsp.access(path.join(abs, f)).then(() => true, () => false);
+  const exists = (f: string) => fsp.access(contentPath(server, abs, f)).then(() => true, () => false);
   // Accept either spelling of the file name: find which one is actually on disk.
   const current = (await exists(file)) ? file : (await exists(base)) ? base : (await exists(`${base}.disabled`)) ? `${base}.disabled` : null;
   if (!current) throw notFound('Mod not found', 'mod_not_found');
   if (current === target) return target;
-  await fsp.rename(path.join(abs, current), path.join(abs, target));
+  await fsp.rename(contentPath(server, abs, current), contentPath(server, abs, target));
   return target;
 }
 
@@ -283,7 +299,8 @@ export interface ModUpdate {
 /** Check installed jars for newer compatible versions (Modrinth by hash; CurseForge by tracked id/fingerprint). */
 export async function checkUpdates(server: ServerRow, detectedVersion?: string | null): Promise<{ updates: ModUpdate[]; checked: number; errors: string[] }> {
   const { abs } = contentDir(server);
-  const { mods } = await listMods(server);
+  // Catalogues only know jars.
+  const mods = (await listMods(server)).mods.filter((m) => /\.jar(\.disabled)?$/i.test(m.file));
   const { loader, mcVersion } = compatTarget(server, detectedVersion);
   const errors: string[] = [];
   const updates: ModUpdate[] = [];

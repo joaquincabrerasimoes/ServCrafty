@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { config } from '../config.js';
 import { query, queryOne, tx } from '../db/pool.js';
 import { randomPassword } from '../lib/crypto.js';
-import { badRequest, errorMessage, notFound } from '../lib/errors.js';
+import { badRequest, conflict, errorMessage, notFound } from '../lib/errors.js';
 import { dropBluemapData } from './bluemap.js';
 import { mainPort, type GameDefinition } from '../lib/gameDefinition.js';
 import { gameLabel, gameOf, GAMES, isSteamType, isTerrariaType, serverGameKey, type Game } from '../lib/games.js';
@@ -23,6 +23,7 @@ import {
   type SteamConfig,
   type SteamInput,
 } from '../lib/steamPlan.js';
+import { hasOwnFormatWorld, isSoulshaleType, mergeSoulshaleConfig, soulshaleConfigSchema } from '../lib/soulshale.js';
 import { mergeTerrariaConfig, normalizeTerrariaConfig, type TerrariaConfig } from '../lib/terrariaConfig.js';
 import { serverTypeSchema, type ServerType } from '../lib/validation.js';
 import { serverDir, steamPlanFile } from './docker.js';
@@ -77,6 +78,8 @@ export const serverConfigSchema = z.object({
    * against the game definition in the service so errors carry `invalid_steam_config`.
    */
   steam: z.record(z.unknown()).nullable().optional(),
+  /** Soulshale settings `{worldFormat?}` (type SOULSHALE only). */
+  soulshale: soulshaleConfigSchema.nullable().optional(),
 });
 export type ServerConfig = z.infer<typeof serverConfigSchema>;
 
@@ -109,6 +112,8 @@ export const updateServerSchema = z
     terraria: z.record(z.unknown()).nullable(),
     /** SteamCMD: `{vars?, updateOnStart?}` merged over the current config (a var set to null returns to its default). */
     steam: z.record(z.unknown()),
+    /** Merged over the current Soulshale settings. A changed `worldFormat` converts the world at the next start. */
+    soulshale: soulshaleConfigSchema,
   })
   .partial();
 export type UpdateServerInput = z.infer<typeof updateServerSchema>;
@@ -123,6 +128,7 @@ interface GameFields {
   minecraft?: unknown;
   terraria?: unknown;
   steam?: unknown;
+  soulshale?: unknown;
   memoryMb?: number;
 }
 
@@ -139,6 +145,8 @@ export function assertGameFields(type: ServerType, f: GameFields, memoryMinMb?: 
     throw badRequest(`"${field}" is not supported for ${gameLabel(game)} servers`, 'unsupported_game');
   };
   const present = (v: unknown) => v !== undefined && v !== null;
+  if (present(f.soulshale) && !isSoulshaleType(type)) throw badRequest('"soulshale" is only supported for Soulshale servers', 'unsupported_game');
+  if (isSoulshaleType(type) && f.javaArgs) throw badRequest('"javaArgs" is not supported for Soulshale servers', 'unsupported_game');
   if (game === 'minecraft') {
     if (present(f.terraria)) reject('terraria');
     if (present(f.steam)) reject('steam');
@@ -226,8 +234,8 @@ export async function createServer(
     const r = await client.query<ServerRow>(
       `INSERT INTO servers (owner_id, name, type, mc_version, loader_version, modpack, java_args, memory_mb, cpu,
                             disk_mb, port, env, auto_restart, rcon_password, minecraft, lan_announce, game, terraria,
-                            steam, extra_ports)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20) RETURNING *`,
+                            steam, extra_ports, soulshale)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21) RETURNING *`,
       [
         owner.id,
         input.name,
@@ -249,6 +257,7 @@ export async function createServer(
         terraria ? JSON.stringify(terraria) : null,
         steam ? JSON.stringify(steam.cfg) : null,
         JSON.stringify(extraPorts),
+        isSoulshaleType(input.type) ? JSON.stringify(mergeSoulshaleConfig(input.soulshale)) : null,
       ],
     );
     return r.rows[0]!;
@@ -285,6 +294,13 @@ export async function updateServer(actor: UserRow, server: ServerRow, patch: Upd
   assertGameFields(nextType, { ...patch, steam: game === 'steam' ? undefined : patch.steam }, steamDef?.resources.memoryMinMb);
   if (game === 'steam' && patch.port !== undefined && patch.port !== server.port) {
     throw badRequest('SteamCMD servers get their ports from the pool; "port" cannot be changed', 'port_not_supported');
+  }
+  const soulshale = isSoulshaleType(nextType) ? mergeSoulshaleConfig(server.soulshale, patch.soulshale) : null;
+  // Entering or leaving Soulshale: its builds are not loader versions of other types, and it has no JVM.
+  const switched = isSoulshaleType(nextType) !== isSoulshaleType(server.type);
+  if (switched && !soulshale && (await hasOwnFormatWorld(serverDir(server.id)))) {
+    // Any other server would not see the chunks and generate the world anew.
+    throw conflict('The world is stored in the Soulshale format, which other servers cannot read. Set the world format to Anvil and start the server once first', 'world_format_incompatible');
   }
   let terraria: TerrariaConfig | null = null;
   if (isTerrariaType(nextType)) {
@@ -330,16 +346,17 @@ export async function updateServer(actor: UserRow, server: ServerRow, patch: Upd
     if (patch.autoStart !== undefined) await client.query('UPDATE servers SET auto_start=$2 WHERE id=$1', [server.id, patch.autoStart]);
     const r = await client.query<ServerRow>(
       `UPDATE servers SET name=$2, type=$3, mc_version=$4, loader_version=$5, modpack=$6, java_args=$7, memory_mb=$8,
-         cpu=$9, disk_mb=$10, port=$11, env=$12, auto_restart=$13, lan_announce=$14, game=$15, terraria=$16, steam=$17
+         cpu=$9, disk_mb=$10, port=$11, env=$12, auto_restart=$13, lan_announce=$14, game=$15, terraria=$16, steam=$17,
+         soulshale=$18
        WHERE id=$1 RETURNING *`,
       [
         server.id,
         patch.name ?? server.name,
         type,
         game === 'steam' ? 'LATEST' : (patch.mcVersion ?? server.mc_version),
-        patch.loaderVersion !== undefined ? patch.loaderVersion : server.loader_version,
+        patch.loaderVersion !== undefined ? patch.loaderVersion : switched ? null : server.loader_version,
         modpack ? JSON.stringify(modpack) : null,
-        patch.javaArgs !== undefined ? patch.javaArgs : server.java_args,
+        soulshale ? null : patch.javaArgs !== undefined ? patch.javaArgs : server.java_args,
         memoryMb,
         cpu,
         diskMb,
@@ -350,6 +367,7 @@ export async function updateServer(actor: UserRow, server: ServerRow, patch: Upd
         game,
         terraria ? JSON.stringify(terraria) : null,
         steam ? JSON.stringify(steam) : null,
+        soulshale ? JSON.stringify(soulshale) : null,
       ],
     );
     return r.rows[0]!;
@@ -408,6 +426,7 @@ export function configOf(server: ServerRow): ServerConfig {
     autoRestart: server.auto_restart,
     lanAnnounce: server.lan_announce,
     minecraft: server.minecraft ?? null,
+    ...(server.soulshale ? { soulshale: { ...server.soulshale } } : {}),
     ...(server.terraria ? { terraria: { ...server.terraria } } : {}),
     ...(server.steam
       ? {

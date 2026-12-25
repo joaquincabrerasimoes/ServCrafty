@@ -7,10 +7,13 @@ import { addBluemapProject, bluemapKind } from '../lib/bluemap.js';
 import { badRequest, unavailable } from '../lib/errors.js';
 import { isSteamType, steamImage, terrariaImage, terrariaVariant, TERRARIA_VARIANTS, type TerrariaType } from '../lib/games.js';
 import { minecraftEnv } from '../lib/minecraftConfig.js';
+import { chownTree } from '../lib/fsutil.js';
+import { isSoulshaleType, SOULSHALE_IMAGE, SOULSHALE_UID, soulshaleBuildsOf, soulshaleContainerSpec, type SoulshaleBuild } from '../lib/soulshale.js';
 import { steamContainerSpec } from '../lib/steamContainer.js';
 import { buildPlan, type ResolvedPort, type SteamPlan } from '../lib/steamPlan.js';
 import { terrariaContainerSpec } from '../lib/terrariaContainer.js';
 import { requireDefinition } from './gameDefinitions.js';
+import { resolveSoulshaleTag, writeInitialFiles } from './soulshale.js';
 import type { ServerRow } from './types.js';
 import { getDefaultJavaArgs } from './settings.js';
 
@@ -332,6 +335,40 @@ async function createSteamContainer(server: ServerRow, onProgress: (line: string
   );
 }
 
+/** Soulshale builds whose image is already on this host, newest first. */
+async function localSoulshaleBuilds(): Promise<SoulshaleBuild[]> {
+  const images = await docker().listImages({ filters: JSON.stringify({ reference: [SOULSHALE_IMAGE] }) });
+  return soulshaleBuildsOf(images.flatMap((i) => i.RepoTags ?? []).map((t) => t.slice(t.lastIndexOf(':') + 1)));
+}
+
+async function createSoulshaleContainer(server: ServerRow, onProgress: (line: string) => void): Promise<Docker.Container> {
+  const tag = server.env?.[IMAGE_TAG_ENV] || (await resolveSoulshaleTag(server, localSoulshaleBuilds, onProgress));
+  const image = `${SOULSHALE_IMAGE}:${tag}`;
+  await ensureImage(image, onProgress);
+  await ensureNetwork();
+  await removeContainerIfExists(containerName(server.id));
+  if (server.container_id) await removeContainerIfExists(server.container_id);
+  const dir = serverDir(server.id);
+  if (server.minecraft && (await isFirstStart(server.id))) {
+    onProgress('[servcrafty] first start: applying the initial Minecraft configuration');
+    await writeInitialFiles(dir, server.minecraft, onProgress);
+  }
+  // Files the panel wrote (uploads, plugins, settings, a restored backup) belong to root; the image runs unprivileged.
+  await chownTree(dir, SOULSHALE_UID, SOULSHALE_UID);
+  return docker().createContainer(
+    soulshaleContainerSpec(server, {
+      name: containerName(server.id),
+      image,
+      hostDir: hostServerDir(server.id),
+      network: config().dockerNetwork,
+      labels: { [LABEL_SERVER]: server.id, 'servcrafty.managed': 'true' },
+      rconPort: RCON_PORT,
+      rconPublishLocal: config().rconPublishLocal,
+      imageTagEnv: IMAGE_TAG_ENV,
+    }),
+  );
+}
+
 /** (Re)create the game container for a server with its current configuration. */
 export async function createServerContainer(
   server: ServerRow,
@@ -341,6 +378,7 @@ export async function createServerContainer(
   if (isSteamType(server.type)) return createSteamContainer(server, onProgress);
   const tv = terrariaVariant(server.type);
   if (tv) return createTerrariaContainer(server, tv.type, onProgress);
+  if (isSoulshaleType(server.type)) return createSoulshaleContainer(server, onProgress);
   const image = imageFor(server);
   await ensureImage(image, onProgress);
   await ensureNetwork();

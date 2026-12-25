@@ -74,7 +74,7 @@ async function enrichModpack(type: string, mp: ModpackRef | null | undefined): P
   return out;
 }
 
-const RESTART_FIELDS = ['type', 'mcVersion', 'loaderVersion', 'modpack', 'javaArgs', 'memoryMb', 'cpu', 'port', 'env', 'terraria', 'steam'] as const;
+const RESTART_FIELDS = ['type', 'mcVersion', 'loaderVersion', 'modpack', 'javaArgs', 'memoryMb', 'cpu', 'port', 'env', 'terraria', 'steam', 'soulshale'] as const;
 
 export default async function serverRoutes(app: FastifyInstance): Promise<void> {
   app.get('/servers', async (req) => {

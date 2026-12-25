@@ -3,6 +3,7 @@ import { iconVersion } from './serverIcon.js';
 import { BLUEMAP_UI_ID, bluemapKind, type BluemapPublic } from '../lib/bluemap.js';
 import type { MinecraftConfig } from '../lib/minecraftConfig.js';
 import { gameOf, type Game } from '../lib/games.js';
+import type { SoulshaleConfig } from '../lib/soulshale.js';
 import type { TerrariaConfig } from '../lib/terrariaConfig.js';
 import { publicSteamConfig, type SteamConfig } from '../lib/steamPlan.js';
 import { mainPort } from '../lib/gameDefinition.js';
@@ -113,6 +114,8 @@ export interface ServerRow {
   terraria: TerrariaConfig | null;
   /** SteamCMD configuration (see lib/steamPlan.ts); null for other games. */
   steam: SteamConfig | null;
+  /** Soulshale settings (see lib/soulshale.ts); null for other types. */
+  soulshale: SoulshaleConfig | null;
   /** Host ports of the published non-main definition ports, by port id (SteamCMD only; `{}` otherwise). */
   extra_ports: Record<string, number> | null;
   container_id: string | null;
@@ -160,6 +163,8 @@ export interface PublicServer {
   terraria: TerrariaConfig | null;
   /** SteamCMD config; secret (password) variables are blanked below manager access. */
   steam: Omit<SteamConfig, 'workshopRefresh'> | null;
+  /** Soulshale settings (type SOULSHALE only). */
+  soulshale: SoulshaleConfig | null;
   extraPorts: Record<string, number>;
   /** What the server's game definition offers (SteamCMD only; null for other games or a missing definition). */
   steamGame: SteamGameInfo | null;
@@ -250,6 +255,7 @@ export function toPublicServer(s: ServerRow, access: Access, ownerName: string |
     minecraft: s.minecraft ?? null,
     terraria: s.terraria ?? null,
     steam: s.steam ? publicSteamConfig(s.steam, getDefinition(s.steam.gameId), canSeeSecrets(access)) : null,
+    soulshale: s.soulshale ?? null,
     extraPorts: { ...(s.extra_ports ?? {}) },
     steamGame: steamGameInfo(s, access),
     status: s.status,
@@ -299,6 +305,7 @@ export function contentDirFor(type: ServerType): 'plugins' | 'mods' | null {
     case 'FOLIA':
     case 'SPIGOT':
     case 'BUKKIT':
+    case 'SOULSHALE':
       return 'plugins';
     case 'FABRIC':
     case 'QUILT':
@@ -316,6 +323,8 @@ export function contentDirFor(type: ServerType): 'plugins' | 'mods' | null {
 export function modrinthLoaderFor(type: ServerType): string | null {
   switch (type) {
     case 'PAPER':
+    // Soulshale runs Bukkit/Paper plugins through its compatibility layer.
+    case 'SOULSHALE':
       return 'paper';
     case 'PURPUR':
       return 'purpur';

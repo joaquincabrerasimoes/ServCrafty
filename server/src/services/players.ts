@@ -1,11 +1,10 @@
-import crypto from 'node:crypto';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { badRequest, conflict, notFound } from '../lib/errors.js';
 import { readJson, writeJsonAtomic } from '../lib/fsutil.js';
 import { isSteamType, terrariaVariant, type TerrariaVariant } from '../lib/games.js';
 import { parseBanlist, removeFromBanlist, validateTerrariaPlayerName, type BanEntry } from '../lib/terrariaFiles.js';
-import { fetchJson } from '../lib/http.js';
+import { minecraftProfile, type MinecraftProfile } from '../lib/mojang.js';
 import { parseProperties } from '../lib/properties.js';
 import { serverDir } from './docker.js';
 import * as runtime from './runtime.js';
@@ -52,35 +51,14 @@ function commandFor(server: ServerRow, action: PlayerAction, name: string, reaso
   }
 }
 
-function dashed(hex: string): string {
-  const h = hex.replace(/-/g, '');
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
-}
-
-/** UUID v3 as computed by the vanilla server in offline mode. */
-function offlineUuid(name: string): string {
-  const md5 = crypto.createHash('md5').update(`OfflinePlayer:${name}`).digest();
-  md5[6] = (md5[6]! & 0x0f) | 0x30;
-  md5[8] = (md5[8]! & 0x3f) | 0x80;
-  return dashed(md5.toString('hex'));
-}
-
-async function resolveProfile(server: ServerRow, name: string): Promise<{ uuid: string; name: string }> {
+async function resolveProfile(server: ServerRow, name: string): Promise<MinecraftProfile> {
   let props: Record<string, string> = {};
   try {
     props = parseProperties(await fsp.readFile(path.join(serverDir(server.id), 'server.properties'), 'utf8'));
   } catch {
     /* no properties yet: assume online mode */
   }
-  if (props['online-mode'] === 'false') return { uuid: offlineUuid(name), name };
-  try {
-    const p = await fetchJson<{ id: string; name: string }>(
-      `https://api.mojang.com/users/profiles/minecraft/${encodeURIComponent(name)}`,
-    );
-    return { uuid: dashed(p.id), name: p.name };
-  } catch {
-    throw notFound(`Unknown Minecraft account "${name}"`, 'unknown_player');
-  }
+  return minecraftProfile(name, props['online-mode'] !== 'false');
 }
 
 function mcDate(d = new Date()): string {

@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { ArrowLeft, ArrowRight, Ban, Check, Download, Gamepad2, Lock, Pickaxe, RefreshCw, Rocket, Trees } from 'lucide-react';
 import { ApiError, accountApi, authApi, catalogApi, serversApi } from '@/api';
-import type { CatalogProject, CatalogVersion, CreateServerBody, Game, GameKey, GameSummary, ServerType } from '@/api/types';
+import type { CatalogProject, CatalogVersion, CreateServerBody, Game, GameKey, GameSummary, ServerType, WorldFormat } from '@/api/types';
 import { useT, type TKey } from '@/i18n';
 import { quotaRows } from '@/lib/quota';
 import { toast } from '@/stores/toast';
@@ -21,6 +21,7 @@ import { CatalogSearch, ProjectIcon } from '@/components/CatalogSearch';
 import { Combobox, type ComboOption } from '@/components/Combobox';
 import { MEMORY_API_MAX_MB, MemoryField } from './create/MemoryField';
 import { MinecraftConfigStep } from './create/MinecraftConfigStep';
+import { WorldFormatField } from './create/WorldFormatField';
 import { mcDefaults, summarizeMc, toMinecraftConfig, validateMc, type Edition, type McForm } from './create/minecraftForm';
 import { TerrariaConfigFields, WorldFilePicker } from './create/TerrariaConfigStep';
 import { summarizeTr, toTerrariaConfig, trDefaults, validateTr, validateWorldFiles, type TrForm } from './create/terrariaForm';
@@ -31,13 +32,15 @@ import { Note } from './create/TerrariaConfigStep';
 const GROUPS: Array<{ id: string; types: ServerType[] }> = [
   { id: 'vanilla', types: ['VANILLA'] },
   { id: 'plugins', types: ['PAPER', 'PURPUR', 'FOLIA', 'SPIGOT', 'BUKKIT'] },
+  { id: 'soulshale', types: ['SOULSHALE'] },
   { id: 'mods', types: ['FABRIC', 'QUILT', 'FORGE', 'NEOFORGE'] },
   { id: 'modpacks', types: ['MODRINTH', 'CURSEFORGE'] },
   { id: 'bedrock', types: ['BEDROCK'] },
 ];
 
 const isModpack = (t: ServerType) => t === 'CURSEFORGE' || t === 'MODRINTH';
-const hasLoader = (t: ServerType) => ['FABRIC', 'QUILT', 'FORGE', 'NEOFORGE'].includes(t);
+const hasLoader = (t: ServerType) => ['FABRIC', 'QUILT', 'FORGE', 'NEOFORGE', 'SOULSHALE'].includes(t);
+const loaderLabel = (t: ServerType): TKey => (t === 'SOULSHALE' ? 'soulshale.build' : 'server.loaderVersion');
 
 type StepId = 'game' | 'type' | 'version' | 'resources' | 'minecraft' | 'terraria' | 'steam' | 'review';
 const STEPS_BY_GAME: Record<Game, StepId[]> = {
@@ -212,8 +215,11 @@ function LoaderPicker({ type, mcVersion, value, onChange }: { type: ServerType; 
     }));
   }, [data, type, t]);
   return (
-    <Field label={t('server.loaderVersion')} hint={!error && data && !data.length && !isFetching ? t('wizard.loaderNone') : t('wizard.loaderHint')}>
-      <Combobox options={options} value={value} onChange={onChange} emptyLabel={t('wizard.latest')} ariaLabel={t('server.loaderVersion')} loading={isFetching || mcList.isFetching} allowCustom />
+    <Field
+      label={t(loaderLabel(type))}
+      hint={!error && data && !data.length && !isFetching ? t('wizard.loaderNone') : t(type === 'SOULSHALE' ? 'soulshale.buildHint' : 'wizard.loaderHint')}
+    >
+      <Combobox options={options} value={value} onChange={onChange} emptyLabel={t('wizard.latest')} ariaLabel={t(loaderLabel(type))} loading={isFetching || mcList.isFetching} allowCustom />
     </Field>
   );
 }
@@ -265,6 +271,7 @@ export default function CreateServer() {
   const [loaderVersion, setLoaderVersion] = useState('');
   // A loader build only fits one Minecraft version of one loader: forget it when either changes.
   useEffect(() => setLoaderVersion(''), [type, mcVersion]);
+  const [worldFormat, setWorldFormat] = useState<WorldFormat>('soulshale');
   const [pack, setPack] = useState<CatalogProject | null>(null);
   const [packVersion, setPackVersion] = useState<CatalogVersion | null>(null);
   const [name, setName] = useState('');
@@ -433,6 +440,8 @@ export default function CreateServer() {
     setPack(null);
     setPackVersion(null);
     if (isModpack(tp) && memoryMb < 6144) setMemoryMb(6144);
+    // Follow the type's default as long as the user has not chosen an amount.
+    else if (memoryMb === caps.defaultMemoryMb) setMemoryMb(capsOf(tp, game).defaultMemoryMb);
     // Only tModLoader worlds come with a .twld companion.
     if (tp !== 'TMODLOADER') setWorldFiles((fs) => fs.filter((f) => !/\.twld$/i.test(f.name)));
   };
@@ -479,6 +488,7 @@ export default function CreateServer() {
           if (mcConfig) body.minecraft = mcConfig;
           if (lanAnnounce && edition === 'java') body.lanAnnounce = true;
           if (hasLoader(type) && loaderVersion.trim()) body.loaderVersion = loaderVersion.trim();
+          if (caps.hasWorldFormat) body.soulshale = { worldFormat };
           if (modpack && pack && packVersion) {
             const source = type === 'CURSEFORGE' ? 'curseforge' : 'modrinth';
             body.modpack =
@@ -521,7 +531,8 @@ export default function CreateServer() {
       ? [[t('server.mcVersion'), modpack ? packMc ?? t('wizard.latest') : mcVersion === 'LATEST' ? t('wizard.latest') : mcVersion]]
       : []),
     ...(modpack && pack ? [[t('wizard.modpack'), `${pack.name} · ${packVersion?.name ?? ''}`]] : []),
-    ...(hasLoader(type) ? [[t('server.loaderVersion'), loaderVersion || t('wizard.latest')]] : []),
+    ...(hasLoader(type) ? [[t(loaderLabel(type)), loaderVersion || t('wizard.latest')]] : []),
+    ...(caps.hasWorldFormat ? [[t('soulshale.worldFormat'), t(worldFormat === 'anvil' ? 'soulshale.formatAnvil' : 'soulshale.formatOwn')]] : []),
     [t('server.memory'), formatMb(memoryMb)],
     [t('server.cpu'), String(cpu)],
     [t('server.disk'), diskMb ? formatMb(diskMb) : t('wizard.unlimited')],
@@ -697,6 +708,12 @@ export default function CreateServer() {
               {hasLoader(type) && (
                 <LoaderPicker type={type} mcVersion={mcVersion} value={loaderVersion} onChange={setLoaderVersion} />
               )}
+              {caps.hasWorldFormat && (
+                <>
+                  <WorldFormatField value={worldFormat} onChange={setWorldFormat} />
+                  <Note>{t('soulshale.betaNote')}</Note>
+                </>
+              )}
             </>
           )}
         </div>
@@ -723,7 +740,9 @@ export default function CreateServer() {
                 ? t('wizard.memoryHintSteam', { min: formatMb(minMemoryMb), rec: formatMb(steamDef?.resources?.memoryMb ?? minMemoryMb) })
                 : terraria
                   ? t('wizard.memoryHintTr')
-                  : undefined
+                  : type === 'SOULSHALE'
+                    ? t('soulshale.memoryHint')
+                    : undefined
             }
             maxMb={Math.max(minMemoryMb, Math.min(MEMORY_API_MAX_MB, freeRamMb ?? MEMORY_API_MAX_MB))}
             quotaError={ramQuotaError}

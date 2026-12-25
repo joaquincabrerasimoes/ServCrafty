@@ -9242,9 +9242,10 @@
           "TERRARIA",
           "TSHOCK",
           "TMODLOADER",
-          "STEAMCMD"
+          "STEAMCMD",
+          "SOULSHALE"
         ],
-        "description": "Minecraft Java: VANILLA, PAPER, PURPUR, FOLIA, SPIGOT, BUKKIT, FABRIC, QUILT, FORGE, NEOFORGE, CURSEFORGE, MODRINTH. Minecraft Bedrock: BEDROCK. Terraria: TERRARIA, TSHOCK, TMODLOADER. Any SteamCMD game: STEAMCMD (with a `steam` object)."
+        "description": "Minecraft Java: VANILLA, PAPER, PURPUR, FOLIA, SPIGOT, BUKKIT, FABRIC, QUILT, FORGE, NEOFORGE, CURSEFORGE, MODRINTH, SOULSHALE (beta; a server written in Rust, with a `soulshale` object). Minecraft Bedrock: BEDROCK. Terraria: TERRARIA, TSHOCK, TMODLOADER. Any SteamCMD game: STEAMCMD (with a `steam` object)."
       },
       "User": {
         "type": "object",
@@ -10145,6 +10146,14 @@
             "type": "string",
             "format": "uuid",
             "description": "Admins only: create the server for another user."
+          },
+          "soulshale": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SoulshaleConfig"
+              }
+            ]
           }
         },
         "required": [
@@ -10236,6 +10245,9 @@
           },
           "steam": {
             "$ref": "#/components/schemas/SteamPatch"
+          },
+          "soulshale": {
+            "$ref": "#/components/schemas/SoulshaleConfig"
           }
         },
         "description": "All fields optional (partial update). Requires manager access."
@@ -10395,6 +10407,14 @@
             "type": "integer",
             "nullable": true,
             "description": "Version (file mtime, ms) of the Java server icon, used as `?v=` on `/servers/{id}/icon`; null = no icon."
+          },
+          "soulshale": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SoulshaleConfig"
+              }
+            ]
           }
         },
         "required": [
@@ -13360,6 +13380,22 @@
           "granted",
           "serverIds"
         ]
+      },
+      "SoulshaleConfig": {
+        "type": "object",
+        "properties": {
+          "worldFormat": {
+            "type": "string",
+            "enum": [
+              "soulshale",
+              "anvil"
+            ],
+            "default": "soulshale",
+            "description": "How the world is stored. `soulshale`: its own smaller and faster format, which no other server can read. `anvil`: Vanilla's region files. Changing it converts the world at the next start; the original files are kept in `world-format-backup/`."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Settings of SOULSHALE servers."
       }
     }
   }

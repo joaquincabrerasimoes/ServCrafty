@@ -28,8 +28,12 @@ export interface GameCaps {
   hasMinecraftConfig: boolean;
   /** LAN announce toggle. */
   hasLan: boolean;
-  /** Java arguments, Minecraft version and loader version fields. */
+  /** Minecraft version and loader version fields. */
   hasJava: boolean;
+  /** Runs in a JVM: Java arguments. */
+  hasJavaArgs: boolean;
+  /** The world storage format can be chosen (Soulshale). */
+  hasWorldFormat: boolean;
   /** A Minecraft version is chosen and shown. */
   hasMcVersion: boolean;
   /** TPS / tick time graphs. */
@@ -63,6 +67,8 @@ export function capsOf(type: ServerType, game: Game = gameOf(type)): GameCaps {
     hasMinecraftConfig: mc,
     hasLan: mc && type !== 'BEDROCK',
     hasJava: mc,
+    hasJavaArgs: mc && type !== 'SOULSHALE',
+    hasWorldFormat: type === 'SOULSHALE',
     hasMcVersion: mc,
     hasTickStats: mc,
     hasOpsWhitelist: mc,
@@ -73,8 +79,8 @@ export function capsOf(type: ServerType, game: Game = gameOf(type)): GameCaps {
     hasSteamConfig: steam,
     hasPlayerModeration: !steam,
     // SteamCMD games: the definition's resources override these (see lib/gameDefs.ts).
-    minMemoryMb: mc ? 1024 : 512,
-    defaultMemoryMb: mc ? 4096 : steam ? 4096 : 2048,
+    minMemoryMb: mc && type !== 'SOULSHALE' ? 1024 : 512,
+    defaultMemoryMb: type === 'SOULSHALE' ? 2048 : mc ? 4096 : steam ? 4096 : 2048,
   };
 }
 

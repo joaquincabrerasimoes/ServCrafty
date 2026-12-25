@@ -104,3 +104,19 @@ export async function writeJsonAtomic(file: string, data: unknown): Promise<void
   await fsp.writeFile(tmp, JSON.stringify(data, null, 2));
   await fsp.rename(tmp, file);
 }
+
+/**
+ * Give a directory tree to `uid:gid`, touching only entries another user owns. Symlinks are changed, never followed.
+ * Does nothing on Windows. Entries that vanish meanwhile are skipped.
+ */
+export async function chownTree(root: string, uid: number, gid: number): Promise<void> {
+  if (process.platform === 'win32') return;
+  const st = await fsp.lstat(root).catch((err: NodeJS.ErrnoException) => {
+    if (err.code === 'ENOENT') return null;
+    throw err;
+  });
+  if (!st) return;
+  if (st.uid !== uid || st.gid !== gid) await fsp.lchown(root, uid, gid);
+  if (!st.isDirectory()) return;
+  for (const name of await fsp.readdir(root)) await chownTree(path.join(root, name), uid, gid);
+}

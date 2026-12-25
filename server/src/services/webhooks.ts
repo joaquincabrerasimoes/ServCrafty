@@ -61,7 +61,7 @@ function describe(event: WebhookEvent | 'test', data: Record<string, unknown>): 
     case 'server.crashed':
       return `Server crashed (exit code ${String(data.exitCode ?? '?')}${data.oom ? ', out of memory' : ''})`;
     case 'server.restarted':
-      return 'Server was restarted automatically after a crash';
+      return data.reason === 'requested' ? 'Server was restarted' : 'Server was restarted automatically after a crash';
     case 'player.join':
       return `${String(data.player)} joined the game`;
     case 'player.leave':

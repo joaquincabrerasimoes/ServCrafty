@@ -47,6 +47,7 @@ A self-hosted web panel for running and managing Minecraft servers. Each server 
 
 **Servers and types**
 - Java: Vanilla, Paper, Purpur, Folia, Fabric, Quilt, Forge and NeoForge; Bedrock Edition as well.
+- [Soulshale](https://soulshale.org) (beta), a Java Edition server written in Rust: build picker, Bukkit/Paper, native and WebAssembly plugins, and a world format (Soulshale or Anvil) chosen per server.
 - Modpacks straight from Modrinth or CurseForge (itzg `MODRINTH` / `AUTO_CURSEFORGE`).
 - Create-server wizard: type, Minecraft version, searchable loader version, resources, and an initial Minecraft configuration (game mode, difficulty, MOTD, whitelist, ops, seed, resource pack and more) applied on the first start.
 - Optional LAN discovery for Java servers: players on the same network see them under "Scanning for games on your local network".
@@ -349,7 +350,8 @@ Server page > **Map** > *Enable BlueMap* (manager access). The panel installs th
 - The **disk limit is soft**: it is checked on file writes and uploads and by the stats poller (which can raise a `disk.exceeded` webhook), but Docker does not enforce it.
 - **Bedrock** servers have no RCON: no TPS or tick-time graph, and the player list comes from log lines. Memory and CPU still come from Docker stats. Commands go through the itzg `send-command` helper and their output shows up in the log.
 - **LAN discovery** is Java only and needs the host on the players' network (see [LAN discovery](#lan-discovery)).
-- **Hangar** is plugin-only and available for Paper, Purpur and Folia servers.
+- **Hangar** is plugin-only and available for Paper, Purpur, Folia and Soulshale servers.
+- **Soulshale** is beta software and not every Bukkit/Paper plugin works on it. No BlueMap and no Bedrock players through the panel yet. The panel's support is covered by unit tests only; it has not been run against a real Soulshale container.
 - **CurseForge** needs your own API key, and some files have no download URL in the API (authors can disable third-party distribution) and cannot be installed; such dependencies are reported as skipped.
 - Only **linux/amd64** images are built by the release workflow.
 - Passkeys were exercised only with software authenticators (`server/test/passkeys.e2e.ts`, which runs against a live server and is not part of `npm test`, and a browser virtual authenticator); they have not been tried on real phones or hardware keys.

@@ -20,6 +20,7 @@ import {
   type SteamMatchers,
   type SteamPhase,
 } from '../lib/steamLog.js';
+import { isSoulshaleType, SOULSHALE_RESTART_EXIT, soulshaleMcOfImage } from '../lib/soulshale.js';
 import { fillGeneratedVars, resolvePorts } from '../lib/steamPlan.js';
 import { parseRejectedJoin, parseUuidLine } from '../lib/joinAttempts.js';
 import { detectMcVersion } from '../lib/mcVersion.js';
@@ -111,6 +112,8 @@ interface RuntimeState {
   diskAt: number;
   diskExceededNotified: boolean;
   expectedStop: boolean;
+  /** The panel asked for the current stop (unlike `expectedStop`, never set from the log). */
+  stopRequested: boolean;
   crashes: number[];
   watchers: number;
   lastRconPoll: number;
@@ -156,6 +159,7 @@ function state(id: string): RuntimeState {
       diskAt: 0,
       diskExceededNotified: false,
       expectedStop: false,
+      stopRequested: false,
       crashes: [],
       watchers: 0,
       lastRconPoll: 0,
@@ -1093,6 +1097,7 @@ export function start(serverId: string): Promise<void> {
     await fsp.mkdir(serverDir(serverId), { recursive: true });
     s.game = gameOf(server.type);
     s.expectedStop = false;
+    s.stopRequested = false;
     s.logs = [];
     s.logTimes = [];
     s.version = null;
@@ -1108,6 +1113,8 @@ export function start(serverId: string): Promise<void> {
       await container.start();
       s.startedAt = Date.now();
       resetRuntime(s);
+      // Soulshale's log does not name its Minecraft version; the image tag does.
+      if (isSoulshaleType(server.type)) s.version = soulshaleMcOfImage((await container.inspect()).Config.Image);
       const steam = isSteamType(server.type);
       if (steam) {
         s.steam = newSteamRuntime(server);
@@ -1144,6 +1151,7 @@ async function stopContainer(server: ServerRow, s: RuntimeState, kill: boolean):
     return;
   }
   s.expectedStop = true;
+  s.stopRequested = true;
   const c = docker().getContainer(server.container_id);
   let running = false;
   try {
@@ -1275,6 +1283,26 @@ export async function destroy(server: ServerRow): Promise<void> {
 // Crash detection / docker events
 // ---------------------------------------------------------------------------
 
+/**
+ * `/soulshale restart` (or its restart schedule) ended the process and asks to be started again. Counted like
+ * crash restarts, so a server that keeps exiting this way cannot loop.
+ */
+async function restartAfterExit(server: ServerRow, s: RuntimeState): Promise<void> {
+  s.expectedStop = false;
+  await setStatus(server.id, 'stopped');
+  const now = Date.now();
+  s.crashes = s.crashes.filter((t) => now - t < CRASH_WINDOW_MS);
+  s.crashes.push(now);
+  if (s.crashes.length > MAX_CRASH_RESTARTS) {
+    systemLog(server.id, `[servcrafty] not restarting: ${s.crashes.length} restarts in 10 minutes`);
+    return;
+  }
+  systemLog(server.id, '[servcrafty] the server asked for a restart');
+  start(server.id)
+    .then(() => bus.emit('notify', server.id, 'server.restarted', { reason: 'requested' }))
+    .catch((err: unknown) => log.error({ err, serverId: server.id }, 'requested restart failed'));
+}
+
 async function onContainerDie(serverId: string, containerId: string | undefined, exitCode: number, oom: boolean): Promise<void> {
   const s = state(serverId);
   if (containerId && retiredContainers.delete(containerId)) return;
@@ -1291,6 +1319,10 @@ async function onContainerDie(serverId: string, containerId: string | undefined,
   const steamErr = s.steam?.error ?? null;
   resetRuntime(s);
   if (steamErr && !expected) s.steam = { ...newSteamRuntime(server), error: steamErr };
+  if (isSoulshaleType(server.type) && exitCode === SOULSHALE_RESTART_EXIT && !s.stopRequested) {
+    await restartAfterExit(server, s);
+    return;
+  }
   if (expected) {
     s.expectedStop = false;
     if (await setStatus(serverId, 'stopped')) bus.emit('notify', serverId, 'server.stopped', { exitCode });
@@ -1404,6 +1436,7 @@ export async function initRuntime(logger: FastifyBaseLogger): Promise<void> {
         s.logTimes = prefill.map((e) => e.ts);
         await attachLogs(s, info.Id, isSteamType(server.type) ? !!info.Config.Tty : ttyFor(server), Math.floor(Date.now() / 1000));
         attachStats(s, info.Id, server.cpu);
+        if (isSoulshaleType(server.type)) s.version = soulshaleMcOfImage(info.Config.Image);
         let steamStatus: ServerStatus | null = null;
         if (isSteamType(server.type)) {
           const st = (s.steam = newSteamRuntime(server));

@@ -37,6 +37,7 @@ export const serverTypes = [
   'TSHOCK',
   'TMODLOADER',
   'STEAMCMD',
+  'SOULSHALE',
 ] as const;
 export type ServerType = (typeof serverTypes)[number];
 export const serverTypeSchema = z.enum(serverTypes);

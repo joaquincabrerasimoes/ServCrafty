@@ -9,9 +9,10 @@ import { toast } from '@/stores/toast';
 import { confirm } from '@/components/feedback';
 import { Button, EmptyState, ErrorState, IconButton, Loading, Section } from '@/components/ui';
 import { CatalogSearch } from '@/components/CatalogSearch';
+import { Note } from '../create/TerrariaConfigStep';
 import { useServerCtx } from './ServerLayout';
 
-const PLUGIN_TYPES: ServerType[] = ['PAPER', 'PURPUR', 'FOLIA', 'SPIGOT', 'BUKKIT'];
+const PLUGIN_TYPES: ServerType[] = ['PAPER', 'PURPUR', 'FOLIA', 'SPIGOT', 'BUKKIT', 'SOULSHALE'];
 const MOD_TYPES: ServerType[] = ['FABRIC', 'QUILT', 'FORGE', 'NEOFORGE', 'CURSEFORGE', 'MODRINTH'];
 
 export default function Mods() {
@@ -23,7 +24,9 @@ export default function Mods() {
 
   const isPlugin = PLUGIN_TYPES.includes(server.type);
   const supported = isPlugin || MOD_TYPES.includes(server.type);
-  const loader = isPlugin ? server.type.toLowerCase() : ['FABRIC', 'QUILT', 'FORGE', 'NEOFORGE'].includes(server.type) ? server.type.toLowerCase() : undefined;
+  const soulshale = server.type === 'SOULSHALE';
+  // Soulshale runs Paper plugins through its compatibility layer.
+  const loader = soulshale ? 'paper' : isPlugin ? server.type.toLowerCase() : ['FABRIC', 'QUILT', 'FORGE', 'NEOFORGE'].includes(server.type) ? server.type.toLowerCase() : undefined;
   const mcVersion = /^\d/.test(server.mcVersion) ? server.mcVersion : undefined;
 
   const mods = useQuery({ queryKey: ['servers', server.id, 'mods'], queryFn: () => serversApi.mods(server.id), enabled: supported });
@@ -74,6 +77,7 @@ export default function Mods() {
             </>
           }
         >
+          {soulshale && <div className="mb-4"><Note>{t('soulshale.pluginsNote')}</Note></div>}
           {updates.data && updates.data.length > 0 && (
             <div className="mb-4 rounded-md border border-accent/30 bg-accent/5 p-3">
               <h3 className="mb-2 text-sm font-semibold">{t('mods.updatesAvailable', { n: updates.data.length })}</h3>

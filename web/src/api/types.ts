@@ -138,6 +138,7 @@ export const SERVER_TYPES = [
   'TSHOCK',
   'TMODLOADER',
   'STEAMCMD',
+  'SOULSHALE',
 ] as const;
 export type ServerType = (typeof SERVER_TYPES)[number];
 
@@ -170,6 +171,12 @@ export interface TerrariaWorld {
   name: string;
   sizeBytes: number;
   modifiedAt: string;
+}
+
+/** How a Soulshale server stores its world: its own compact format, or Vanilla's region files. */
+export type WorldFormat = 'soulshale' | 'anvil';
+export interface SoulshaleConfig {
+  worldFormat: WorldFormat;
 }
 
 export type ServerStatus = 'running' | 'stopped' | 'starting' | 'stopping' | 'crashed' | 'installing';
@@ -209,6 +216,8 @@ export interface Server {
   terraria?: TerrariaConfig | null;
   /** SteamCMD servers only (null for the other games). */
   steam?: ServerSteam | null;
+  /** SOULSHALE servers only. */
+  soulshale?: SoulshaleConfig | null;
   /** Host port of every published definition port except the main one (which is `port`). */
   extraPorts?: Record<string, number> | null;
   /** Steam servers: the definition's features and the web UI URLs this viewer may open (redirect into the proxy session). */
@@ -300,6 +309,8 @@ export interface CreateServerBody {
   terraria?: Partial<TerrariaConfig>;
   /** SteamCMD servers only (type STEAMCMD). */
   steam?: { gameId: string; vars: SteamVars; updateOnStart?: boolean; platform?: SteamPlatform };
+  /** Soulshale servers only (type SOULSHALE). */
+  soulshale?: SoulshaleConfig;
   eula: true;
 }
 

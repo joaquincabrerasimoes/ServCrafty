@@ -256,6 +256,40 @@ const JAVA_TYPED_KEYS: Partial<Record<keyof MinecraftConfig, string>> = {
   networkCompressionThreshold: 'network-compression-threshold',
 };
 
+/** `level-type` values as the server itself writes them. */
+const JAVA_LEVEL_TYPE_KEYS: Record<string, string> = {
+  default: 'minecraft:normal',
+  flat: 'minecraft:flat',
+  largebiomes: 'minecraft:large_biomes',
+  amplified: 'minecraft:amplified',
+  single_biome_surface: 'minecraft:single_biome_surface',
+};
+
+/**
+ * The config of a Java server as plain server.properties values, for servers that do not run in the itzg image.
+ * The players of `whitelist.users` and `ops` live in files of their own. Matches what itzg makes of the same config
+ * (listing players turns the whitelist on; a whitelist is enforced unless told otherwise).
+ */
+export function minecraftProperties(cfg: MinecraftConfig): Record<string, string> {
+  const out: Record<string, string> = { ...(cfg.extra ?? {}) };
+  for (const [field, key] of Object.entries(JAVA_TYPED_KEYS) as [keyof MinecraftConfig, string][]) {
+    const v = cfg[field];
+    if (isSet(v)) out[key] = String(v);
+  }
+  if (cfg.levelType) out['level-type'] = JAVA_LEVEL_TYPE_KEYS[cfg.levelType] ?? cfg.levelType;
+  // The wizard keeps a line break as the two characters "\\n".
+  if (cfg.motd) out.motd = cfg.motd.replace(/\\n/g, '\n');
+  const wl = cfg.whitelist;
+  const whitelisted = wl?.enabled ?? !!wl?.users?.length;
+  if (wl && (wl.enabled !== undefined || whitelisted)) out['white-list'] = String(whitelisted);
+  if (wl && (wl.enforce !== undefined || whitelisted)) out['enforce-whitelist'] = String(wl.enforce ?? true);
+  const rp = cfg.resourcePack;
+  if (rp?.url) out['resource-pack'] = rp.url;
+  if (rp?.sha1) out['resource-pack-sha1'] = rp.sha1.toLowerCase();
+  if (rp?.required !== undefined) out['require-resource-pack'] = String(rp.required);
+  return out;
+}
+
 const BEDROCK_TYPED_KEYS: Partial<Record<keyof MinecraftConfig, string>> = {
   levelName: 'level-name',
   gameMode: 'gamemode',

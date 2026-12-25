@@ -169,7 +169,7 @@ Size limits: JSON bodies up to 12 MiB; text files edited through `/files/content
 
 ## 6. Concepts you need for the recipes
 
-- **Server types.** `type` is one of `VANILLA PAPER PURPUR FOLIA SPIGOT BUKKIT FABRIC QUILT FORGE NEOFORGE CURSEFORGE MODRINTH` (Minecraft Java), `BEDROCK` (Minecraft Bedrock), `TERRARIA TSHOCK TMODLOADER` (Terraria) or `STEAMCMD` (any game from the SteamCMD catalogue; you choose the game with `steam.gameId`).
+- **Server types.** `type` is one of `VANILLA PAPER PURPUR FOLIA SPIGOT BUKKIT FABRIC QUILT FORGE NEOFORGE CURSEFORGE MODRINTH SOULSHALE` (Minecraft Java), `BEDROCK` (Minecraft Bedrock), `TERRARIA TSHOCK TMODLOADER` (Terraria) or `STEAMCMD` (any game from the SteamCMD catalogue; you choose the game with `steam.gameId`).
 - **Creating a server does not start it.** The server is created stopped; call `POST /servers/{id}/power` with `{"action":"start"}`. The first start downloads images/game files and can take minutes; `status` goes `installing` / `starting` and then `running`.
 - **Status values:** `running`, `stopped`, `starting`, `stopping`, `crashed`, `installing`.
 - **Ports** are taken from the administrator's port pool. Leave `port` out and the panel picks a free one (SteamCMD servers always get theirs from the pool). The assigned port is in the response (`port`, plus `extraPorts` for games with several).
@@ -222,6 +222,8 @@ curl -s -X POST "$BASE/servers" -H "$AUTH" -H "Content-Type: application/json" -
 ```
 
 The `minecraft` block is optional and applied on the first start only (later edits go through `PUT /servers/{id}/properties`). Version lists are available from `GET /catalog/minecraft/versions?type=PAPER`. Modpacks use `"type":"MODRINTH"` or `"CURSEFORGE"` with `"modpack":{"source":"modrinth","projectId":"..."}` (CurseForge needs an API key configured by an admin). Bedrock is the same with `"type":"BEDROCK"`.
+
+Soulshale (beta, a Java Edition server written in Rust) is `"type":"SOULSHALE"`; `loaderVersion` is the Soulshale build (for example `0.1.0-beta.39`; leave it out for the newest). `"soulshale":{"worldFormat":"soulshale"}` (default) or `"anvil"` chooses how the world is stored. A `PATCH` with another format converts the world at the next start. `javaArgs` is not accepted.
 
 ### 7.3 Create a Terraria server
 

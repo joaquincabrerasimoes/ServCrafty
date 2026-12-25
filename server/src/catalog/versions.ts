@@ -1,6 +1,7 @@
 import { badRequest } from '../lib/errors.js';
 import { fetchJson, TtlCache } from '../lib/http.js';
 import type { ServerType } from '../lib/validation.js';
+import { soulshaleBuilds } from './soulshale.js';
 
 const cache = new TtlCache<string[]>(30 * 60_000);
 
@@ -87,6 +88,8 @@ export async function minecraftVersions(type: ServerType, includeSnapshots = fal
         );
         return sortDesc(r.versions.map(neoforgeToMc).filter((v): v is string => !!v));
       }
+      case 'SOULSHALE':
+        return sortDesc((await soulshaleBuilds()).map((b) => b.mc));
       case 'BEDROCK':
         return ['LATEST', 'PREVIEW'];
       default:
@@ -139,6 +142,8 @@ export async function loaderVersions(type: ServerType, mcVersion: string): Promi
         ).catch(() => ({ builds: { all: [] as string[] } }));
         return [...r.builds.all].reverse();
       }
+      case 'SOULSHALE':
+        return (await soulshaleBuilds()).filter((b) => b.mc === mcVersion).map((b) => b.version);
       default:
         return [];
     }
