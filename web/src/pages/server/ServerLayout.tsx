@@ -136,7 +136,7 @@ export default function ServerLayout() {
         </p>
       ) : null}
 
-      <nav className="scrollbar-thin -mx-4 mb-6 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0">
+      <nav className="scrollbar-thin -mx-4 mb-6 overflow-x-auto overflow-y-hidden border-b border-line px-4 sm:mx-0 sm:px-0">
         <div className="flex min-w-max gap-1">
           {tabs.map((tab) => (
             <NavLink

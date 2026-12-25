@@ -202,7 +202,9 @@ function SettingsForm() {
   };
 
   return (
-    <div className="max-w-3xl space-y-4">
+    <div className="space-y-4">
+      <div className="grid items-start gap-4 xl:grid-cols-2">
+      <div className="min-w-0 space-y-4">
       <Section title={t('change.sectionTitle')} description={t(caps.hasJava ? 'change.sectionBody' : 'change.sectionBodyOther')}>
         <div className="flex flex-wrap items-center gap-2">
           {caps.hasJava && (
@@ -286,6 +288,8 @@ function SettingsForm() {
         </div>
       </Section>
 
+      </div>
+      <div className="min-w-0 space-y-4">
       {caps.hasJava && server.type !== 'BEDROCK' && <ServerIconCard />}
 
       {caps.hasTerrariaConfig && (
@@ -408,6 +412,9 @@ function SettingsForm() {
           </Button>
         </div>
       </Section>
+
+      </div>
+      </div>
 
       <div className="flex justify-end">
         <Button variant="primary" loading={saving} disabled={invalid} onClick={() => void save()} icon={<Save className="h-4 w-4" />}>

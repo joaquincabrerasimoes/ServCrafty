@@ -53,7 +53,7 @@ export default function BlueMap() {
     if (!manage) return <EmptyState icon={<MapIcon className="h-8 w-8" />} title={t('bluemap.title')} body={t('bluemap.viewerOff')} />;
     const kind = t(st.kind === 'mod' ? 'bluemap.kind.mod' : 'bluemap.kind.plugin');
     return (
-      <div className="max-w-3xl space-y-4">
+      <div className="space-y-4">
         <Section title={t('bluemap.title')} description={t('bluemap.intro')}>
           <ul className="list-disc space-y-1 ps-5 text-sm text-muted">
             <li>{t('bluemap.point1', { kind })}</li>

@@ -221,9 +221,10 @@ export function MainLayout() {
             <ServerIcon className="h-5 w-5" />
           </Link>
         </header>
-        <main className="flex min-w-0 flex-1 flex-col overflow-y-auto">
+        {/* Positioned, so hidden (absolute) inputs inside scroll with it instead of adding a second scrollbar. */}
+        <main className="relative flex min-w-0 flex-1 flex-col overflow-y-auto">
           <UpdateBanner />
-          <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <div className="flex w-full flex-1 flex-col px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
             <Outlet />
           </div>
         </main>

@@ -75,7 +75,9 @@ export default function AdminSettings() {
   return (
     <>
       <PageHeader title={t('admin.settingsTitle')} />
-      <form onSubmit={save} className="max-w-3xl space-y-4">
+      <form onSubmit={save} className="space-y-4">
+        <div className="grid items-start gap-4 xl:grid-cols-2">
+        <div className="min-w-0 space-y-4">
         <Section title={t('admin.network')}>
           <div className="space-y-4">
             <Field label={t('admin.portPool')} hint={t('admin.portPoolHint')} error={!poolOk ? t('admin.portPoolInvalid') : null}>
@@ -99,6 +101,8 @@ export default function AdminSettings() {
             <textarea className="input min-h-[4.5rem] font-mono" spellCheck={false} value={form.lanNetworks ?? ''} onChange={(e) => setForm({ ...form, lanNetworks: e.target.value })} placeholder={'192.168.69.0/24\n192.168.69.0 255.255.255.0'} />
           </Field>
         </Section>
+        </div>
+        <div className="min-w-0 space-y-4">
         <Section title={t('admin.hostLimits')} description={t('admin.hostLimitsHint')}>
           <div className="grid gap-4 sm:grid-cols-2">
             {LIMIT_FIELDS.map((f) => {
@@ -158,6 +162,8 @@ export default function AdminSettings() {
             <input className="input font-mono text-[13px]" value={form.defaultJavaArgs ?? ''} onChange={(e) => setForm({ ...form, defaultJavaArgs: e.target.value })} />
           </Field>
         </Section>
+        </div>
+        </div>
         <div className="flex justify-end">
           <Button type="submit" variant="primary" loading={busy} disabled={!poolOk || !limitsOk} icon={<Save className="h-4 w-4" />}>
             {t('common.saveChanges')}

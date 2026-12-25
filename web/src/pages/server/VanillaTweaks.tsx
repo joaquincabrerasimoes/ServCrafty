@@ -338,7 +338,7 @@ export default function VanillaTweaks() {
                       {c.packs.filter((p) => has.has(p.id)).length}/{c.packs.length}
                     </span>
                   </summary>
-                  <ul className="grid gap-2 border-t border-line p-3 xl:grid-cols-2">
+                  <ul className="grid gap-2 border-t border-line p-3 sm:grid-cols-[repeat(auto-fill,minmax(17rem,1fr))]">
                     {c.packs.map((p) => {
                       const on = has.has(p.id);
                       const conflicts = on ? clash(p.id) : [];

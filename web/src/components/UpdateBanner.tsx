@@ -19,7 +19,7 @@ export function UpdateBanner() {
 
   return (
     <div role="status" className="border-b border-accent/30 bg-accent/10">
-      <div className="mx-auto flex w-full max-w-7xl items-center gap-3 px-4 py-2.5 text-sm sm:px-6 lg:px-8">
+      <div className="flex w-full items-center gap-3 px-4 py-2.5 text-sm sm:px-6 lg:px-8">
         <ArrowUpCircle className="h-4 w-4 shrink-0 text-accent" />
         <p className="min-w-0 flex-1">
           {t('update.banner', { latest: fmtVersion(latest), current: fmtVersion(data.currentVersion) })}{' '}
