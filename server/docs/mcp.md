@@ -143,7 +143,7 @@ Every tool is a normal API operation with a friendly name and exact argument val
 | Servers | `list_servers`, `get_server`, `create_server`, `update_server`, `delete_server`, `clone_server`, `preview_server_change`, `change_server`, `get_server_job`, `server_power`, `server_stats` |
 | Console and players | `get_logs`, `send_command`, `list_players`, `player_action`, `get_properties`, `set_properties` |
 | Files | `list_files`, `read_file`, `write_file`, `make_directory`, `rename_file`, `delete_file` |
-| Backups | `list_backups`, `create_backup`, `restore_backup`, `delete_backup` |
+| Backups | `list_backups`, `create_backup`, `restore_backup`, `restore_backup_as_new`, `delete_backup` |
 | Schedules | `list_schedules`, `create_schedule`, `update_schedule`, `delete_schedule`, `run_schedule` |
 | Mods and Workshop | `list_mods`, `install_mod`, `delete_mod`, `steam_update`, `workshop_search`, `workshop_list`, `workshop_add`, `workshop_remove` |
 | Templates | `list_templates`, `create_server_from_template` |

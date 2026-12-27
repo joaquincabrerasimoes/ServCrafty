@@ -74,7 +74,7 @@ export async function readText(server: ServerRow, rel: string): Promise<{ path: 
   return { path: clean, content: buf.toString('utf8'), size: st.size };
 }
 
-async function assertDiskRoom(server: ServerRow, incomingBytes: number): Promise<void> {
+export async function assertDiskRoom(server: ServerRow, incomingBytes: number): Promise<void> {
   if (server.disk_mb == null) return;
   const used = await diskUsageMb(server, true);
   if (used + incomingBytes / 1048576 > server.disk_mb) {

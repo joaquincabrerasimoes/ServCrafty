@@ -21,7 +21,7 @@ import { TerrariaWorlds, useTerrariaWorlds } from './TerrariaWorlds';
 import { cleanVariables, diffSteamVars, isGenerated, steamFromVars, validateSteam, type SteamErrors, type SteamForm } from '../create/steamForm';
 import { CustomVariableField, SteamVariablesForm } from '../create/SteamVariablesForm';
 import { L4d2MapPicker } from '@/components/L4d2MapPicker';
-import { hasPlatformChoice, isL4d2, platformOf } from '@/lib/gameDefs';
+import { hasPlatformChoice, isL4d2, platformOf, usesOwnFiles } from '@/lib/gameDefs';
 import type { SteamPlatform } from '@/api/types';
 import { Note } from '../create/TerrariaConfigStep';
 import { SteamPorts } from './SteamPorts';
@@ -372,19 +372,23 @@ function SettingsForm() {
                       {chosenPlatform !== savedPlatform && <p className="hint text-warn">{t('steam.platformChangeNote')}</p>}
                     </Field>
                   )}
-                  <div>
-                    <Toggle checked={updateOnStart} onChange={setUpdateOnStart} label={t('steam.updateOnStart')} />
-                    <p className="hint">{t('steam.updateOnStartHint')}</p>
-                  </div>
-                  {canOperate(server.access) && (
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-                      <p className="max-w-md text-sm text-muted">
-                        {server.steam?.validateNext ? t('steam.validatePending') : t('steam.updateNowHint')}
-                      </p>
-                      <Button onClick={() => void updateGameFiles()} icon={<HardDriveDownload className="h-4 w-4" />}>
-                        {t('steam.updateNow')}
-                      </Button>
-                    </div>
+                  {!usesOwnFiles(def) && (
+                    <>
+                      <div>
+                        <Toggle checked={updateOnStart} onChange={setUpdateOnStart} label={t('steam.updateOnStart')} />
+                        <p className="hint">{t('steam.updateOnStartHint')}</p>
+                      </div>
+                      {canOperate(server.access) && (
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+                          <p className="max-w-md text-sm text-muted">
+                            {server.steam?.validateNext ? t('steam.validatePending') : t('steam.updateNowHint')}
+                          </p>
+                          <Button onClick={() => void updateGameFiles()} icon={<HardDriveDownload className="h-4 w-4" />}>
+                            {t('steam.updateNow')}
+                          </Button>
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               }

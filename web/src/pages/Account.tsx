@@ -295,7 +295,7 @@ function Quota() {
   const t = useT();
   const q = useQuery({ queryKey: qk.quota, queryFn: accountApi.quota });
   if (!q.data) return null;
-  const fmts = { servers: (n: number) => formatNumber(n), ram: formatMb, cpu: (n: number) => formatNumber(n, 1), disk: formatMb };
+  const fmts = { servers: (n: number) => formatNumber(n), running: (n: number) => formatNumber(n), ram: formatMb, cpu: (n: number) => formatNumber(n, 1), disk: formatMb };
   const rows = quotaRows(q.data).map((r) => ({ label: t(`quota.${r.key}`), used: r.used, max: r.max, fmt: fmts[r.key], hostBound: r.hostBound }));
   return (
     <Section title={t('account.quota')}>

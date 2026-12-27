@@ -67,7 +67,7 @@ function user(role: 'admin' | 'user', id = role === 'admin' ? '00000000-0000-400
     locale: 'en',
     theme: 'system',
     disabled: false,
-    max_servers: null,
+    max_servers: null, max_running_servers: null,
     max_ram_mb: null,
     max_cpu: null,
     max_disk_mb: null,

@@ -8,6 +8,7 @@ import { getCollectionChildren, getWorkshopItem, getWorkshopItems, parseWorkshop
 import { intQuery, parse } from '../lib/validation.js';
 import { loadServerFor } from '../services/access.js';
 import { audit } from '../services/audit.js';
+import { usesOwnFiles } from '../services/gameFiles.js';
 import { requireDefinition } from '../services/gameDefinitions.js';
 import { assertServerCanStart } from '../services/gameAccess.js';
 import * as runtime from '../services/runtime.js';
@@ -31,6 +32,7 @@ export default async function steamRoutes(app: FastifyInstance): Promise<void> {
     const user = requireUser(req);
     const { server } = await loadServerFor(user, req.params.id, 'operator');
     assertSteam(server, 'Game file updates');
+    if (usesOwnFiles(server)) throw badRequest('The files of this game are uploaded, not downloaded from Steam', 'own_game_files');
     // The update runs at the next start, which a game disabled with blockStart does not allow.
     await assertServerCanStart(server);
     await updateSteamConfig(server.id, (cur) => ({ ...cur, validateNext: true }));

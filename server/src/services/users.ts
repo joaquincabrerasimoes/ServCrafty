@@ -27,8 +27,8 @@ export async function createUser(input: {
   const hash = await hashPassword(input.password);
   const q = input.quotas ?? {};
   const row = await queryOne<UserRow>(
-    `INSERT INTO users (username, email, password_hash, role, locale, max_servers, max_ram_mb, max_cpu, max_disk_mb)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`,
+    `INSERT INTO users (username, email, password_hash, role, locale, max_servers, max_running_servers, max_ram_mb, max_cpu, max_disk_mb)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
     [
       input.username,
       input.email ?? null,
@@ -36,6 +36,7 @@ export async function createUser(input: {
       input.role,
       input.locale ?? 'en',
       q.maxServers ?? null,
+      q.maxRunningServers ?? null,
       q.maxRamMb ?? null,
       q.maxCpu ?? null,
       q.maxDiskMb ?? null,
@@ -72,20 +73,22 @@ export async function countAdmins(excludeId?: string): Promise<number> {
 
 export interface QuotaUsage {
   servers: number;
+  /** Active servers (lib/capacity.ts). */
+  running: number;
   ram_mb: number;
   cpu: number;
   disk_mb: number;
 }
 
 export async function quotaUsage(userId: string, excludeServerId?: string, client?: Queryable): Promise<QuotaUsage> {
-  const r = await queryOne<{ servers: number; ram: number; cpu: number; disk: number }>(
-    `SELECT count(*)::int AS servers, coalesce(sum(memory_mb) FILTER (WHERE ${ACTIVE_SQL}), 0)::int AS ram,
+  const r = await queryOne<{ servers: number; running: number; ram: number; cpu: number; disk: number }>(
+    `SELECT count(*)::int AS servers, (count(*) FILTER (WHERE ${ACTIVE_SQL}))::int AS running, coalesce(sum(memory_mb) FILTER (WHERE ${ACTIVE_SQL}), 0)::int AS ram,
             coalesce(sum(cpu) FILTER (WHERE ${ACTIVE_SQL}), 0)::float8 AS cpu, coalesce(sum(coalesce(disk_mb, 0)), 0)::int AS disk
      FROM servers WHERE owner_id = $1 AND id::text <> $2`,
     [userId, excludeServerId ?? ''],
     client,
   );
-  return { servers: r?.servers ?? 0, ram_mb: r?.ram ?? 0, cpu: r?.cpu ?? 0, disk_mb: r?.disk ?? 0 };
+  return { servers: r?.servers ?? 0, running: r?.running ?? 0, ram_mb: r?.ram ?? 0, cpu: r?.cpu ?? 0, disk_mb: r?.disk ?? 0 };
 }
 
 /**

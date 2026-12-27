@@ -1,5 +1,5 @@
 import { query, queryOne, tx, type Queryable } from '../db/pool.js';
-import { ACTIVE_SQL, quotaShortageAtStart, shortage } from '../lib/capacity.js';
+import { ACTIVE_SQL, quotaShortageAtStart, runningLimitReached, shortage } from '../lib/capacity.js';
 import { AppError, badRequest } from '../lib/errors.js';
 import { getSetting, setSetting, SettingKeys } from './settings.js';
 import type { ServerRow } from './types.js';
@@ -85,6 +85,8 @@ export async function assertCapacityToStart(server: ServerRow, client?: Queryabl
   const want = { memoryMb: server.memory_mb, cpu: server.cpu };
   const owner = await getUser(server.owner_id);
   const own = await quotaUsage(owner.id, server.id, client);
+  const count = runningLimitReached(own.running, owner.max_running_servers);
+  if (count) throw badRequest(`Quota exceeded: ${count}${own.running > 0 ? '. Stop another server first' : ''}`, 'quota_exceeded');
   const quota = quotaShortageAtStart(want, { memoryMb: own.ram_mb, cpu: own.cpu }, { maxRamMb: owner.max_ram_mb, maxCpu: owner.max_cpu });
   if (quota) throw badRequest(`Quota exceeded: ${quota}. Stop another server or lower the resources of this one`, 'quota_exceeded');
   const host = await hostUsage(server.id, client);

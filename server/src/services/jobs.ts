@@ -2,10 +2,10 @@ import crypto from 'node:crypto';
 import { conflict, errorMessage } from '../lib/errors.js';
 
 /**
- * Long-running work on a server (duplicating it, changing its version or type) that outlives the HTTP request.
+ * Long-running work on a server (duplicating it, changing its version or type, a backup, creating it from one) that outlives the HTTP request.
  * Kept in memory: the panel is one process, and a job does not survive its restart.
  */
-export type JobKind = 'duplicate' | 'change';
+export type JobKind = 'duplicate' | 'change' | 'backup' | 'restore';
 export type JobStep = 'copying' | 'stopping' | 'backup' | 'content' | 'world' | 'image' | 'starting' | 'restoring';
 
 export interface ServerJob {
@@ -39,13 +39,13 @@ function activeJob(serverId: string): ServerJob | null {
 
 /** Refuses anything that would disturb a running job (another job, deleting, changing settings). */
 export function assertNoJob(serverId: string): void {
-  if (activeJob(serverId)) throw conflict('The server is being copied or changed right now. Wait until that is done', 'server_busy');
+  if (activeJob(serverId)) throw conflict('The server is being copied, backed up or changed right now. Wait until that is done', 'server_busy');
 }
 
-/** A server may keep running, and be started, while it is copied; not while it is changed or is itself the copy. */
+/** A server may keep running, and be started, while it is copied or backed up; not while it is changed or is itself the copy. */
 export function assertMayStart(serverId: string): void {
   const j = activeJob(serverId);
-  if (j && !(j.kind === 'duplicate' && j.serverId === serverId)) assertNoJob(serverId);
+  if (j && !((j.kind === 'duplicate' || j.kind === 'backup') && j.serverId === serverId)) assertNoJob(serverId);
 }
 
 /** Starts `fn` in the background. The returned job object is updated while it runs; `done` never rejects. */

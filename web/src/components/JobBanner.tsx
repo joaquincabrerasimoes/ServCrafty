@@ -6,12 +6,14 @@ import { IconButton, Spinner } from './ui';
 
 const DISMISSED = 'scf.dismissedJob';
 
-/** Progress and outcome of a duplicate or version change, above the server's tabs. */
+const FAILED = { duplicate: 'job.duplicateFailed', change: 'job.changeFailed', backup: 'job.backupFailed', restore: 'job.restoreFailed' } as const;
+
+/** Progress and outcome of the background work on a server, above its tabs. */
 export function JobBanner({ serverId }: { serverId: string }) {
   const t = useT();
   const job = useServerJob(serverId);
   const [dismissed, setDismissed] = useState(() => sessionStorage.getItem(DISMISSED));
-  if (!job || job.id === dismissed || (job.kind === 'duplicate' && job.state === 'done')) return null;
+  if (!job || job.id === dismissed || (job.state === 'done' && job.kind !== 'change' && !job.notes.length)) return null;
   const running = job.state === 'running';
   const failed = job.state === 'failed';
   return (
@@ -19,7 +21,7 @@ export function JobBanner({ serverId }: { serverId: string }) {
       {running ? <Spinner className="mt-0.5 h-4 w-4 shrink-0" /> : failed ? <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger" aria-hidden="true" /> : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-ok" aria-hidden="true" />}
       <div className="min-w-0 flex-1">
         <p className="font-medium">
-          {running ? (job.step ? t(`job.step.${job.step}`) : t('common.loading')) : t(failed ? (job.kind === 'duplicate' ? 'job.duplicateFailed' : 'job.changeFailed') : 'job.changeDone')}
+          {running ? (job.step ? t(`job.step.${job.step}`) : t('common.loading')) : t(failed ? FAILED[job.kind] : job.kind === 'restore' ? 'restoreNew.done' : 'job.changeDone')}
         </p>
         {job.error && <p className="mt-0.5 break-words text-muted">{job.error}</p>}
         {job.notes.length > 0 && (

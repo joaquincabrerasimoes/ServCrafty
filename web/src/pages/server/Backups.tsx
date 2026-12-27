@@ -1,14 +1,18 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, Download, History, Plus, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, Download, History, Plus, Trash2 } from 'lucide-react';
 import { serversApi } from '@/api';
 import type { Backup } from '@/api/types';
 import { useT, type TKey } from '@/i18n';
+import { RestoreDialog } from '@/components/RestoreDialog';
 import { canManage } from '@/lib/access';
 import { formatBytes, formatDate, formatRelative } from '@/lib/format';
+import { useServerGameDef, usesOwnFiles } from '@/lib/gameDefs';
+import { serverGame } from '@/lib/games';
+import { qk } from '@/lib/queries';
 import { toast } from '@/stores/toast';
 import { confirm } from '@/components/feedback';
-import { Badge, Button, EmptyState, ErrorState, Field, IconButton, Loading, Modal } from '@/components/ui';
+import { Badge, Button, EmptyState, ErrorState, Field, IconButton, Loading, Modal, Toggle } from '@/components/ui';
 import { useServerCtx } from './ServerLayout';
 
 export default function Backups() {
@@ -21,11 +25,18 @@ export default function Backups() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const manage = canManage(server.access);
+  const steam = serverGame(server) === 'steam';
+  const { def } = useServerGameDef(server);
+  // Games with their own mods and plugins tabs keep those inside the game folder.
+  const [withGame, setWithGame] = useState<boolean | null>(null);
+  const includeGame = steam && (withGame ?? !!def?.profile);
+  const [restoring, setRestoring] = useState<Backup | null>(null);
 
   const create = async () => {
     setBusy(true);
     try {
-      await serversApi.createBackup(server.id, note.trim() || undefined);
+      await serversApi.createBackup(server.id, note.trim() || undefined, includeGame);
+      void qc.invalidateQueries({ queryKey: qk.serverSub(server.id, 'job') });
       toast.success(t('backups.started'));
       setOpen(false);
       setNote('');
@@ -66,6 +77,7 @@ export default function Backups() {
 
   return (
     <div className="space-y-4">
+      <p className="max-w-3xl text-sm text-muted">{t(manage ? 'backups.about' : 'backups.aboutOperator')}</p>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted">{q.data ? t('backups.summary', { n: q.data.length, size: formatBytes(total) }) : ''}</p>
         <Button variant="primary" onClick={() => setOpen(true)} icon={<Plus className="h-4 w-4" />}>
@@ -118,6 +130,9 @@ export default function Backups() {
                             <IconButton label={t('backups.restore')} onClick={() => void restore(b)}>
                               <History className="h-4 w-4" />
                             </IconButton>
+                            <IconButton label={t('restoreNew.title')} onClick={() => setRestoring(b)}>
+                              <ArchiveRestore className="h-4 w-4" />
+                            </IconButton>
                             <IconButton label={t('common.delete')} className="hover:text-danger" onClick={() => void remove(b)}>
                               <Trash2 className="h-4 w-4" />
                             </IconButton>
@@ -149,7 +164,14 @@ export default function Backups() {
         <Field label={t('backups.note')} hint={t('wizard.optional')}>
           <input className="input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
         </Field>
+        {steam && (
+          <div className="mt-4">
+            <Toggle checked={includeGame} onChange={setWithGame} label={t('backups.includeGame')} />
+            <p className="hint">{t(usesOwnFiles(def) ? 'backups.includeGameOwn' : 'backups.includeGameHint')}</p>
+          </div>
+        )}
       </Modal>
+      {restoring && <RestoreDialog source={{ serverId: server.id, backupId: restoring.id }} onClose={() => setRestoring(null)} />}
     </div>
   );
 }

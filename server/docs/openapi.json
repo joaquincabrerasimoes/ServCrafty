@@ -104,6 +104,10 @@
     {
       "name": "Counter-Strike 1.6",
       "description": "Counter-Strike 1.6 servers (game definitions with profile cs16): installed maps and rotation, a map catalogue backed by GameBanana, console controls and the plugin store."
+    },
+    {
+      "name": "Game files",
+      "description": "Games whose files the user uploads from their own copy (Call of Duty 2 and Call of Duty 4)."
     }
   ],
   "paths": {
@@ -2010,6 +2014,19 @@
                 "true"
               ]
             }
+          },
+          {
+            "name": "background",
+            "in": "query",
+            "required": false,
+            "description": "Answer at once with 202 and `{job}`; `GET /servers/{id}/job` tells when the backup is done.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1",
+                "true"
+              ]
+            }
           }
         ],
         "requestBody": {
@@ -2029,6 +2046,21 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Backup"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Started (with `background`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "job": {
+                      "$ref": "#/components/schemas/ServerJob"
+                    }
+                  }
                 }
               }
             }
@@ -2096,6 +2128,353 @@
         }
       }
     },
+    "/servers/restore/uploads/{uploadId}": {
+      "put": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "Upload a piece of a complete backup",
+        "operationId": "put_servers_restore_uploads_uploadId",
+        "description": "Send the file in order, in pieces of up to about 90 MB (proxies such as Cloudflare refuse larger requests). A piece may be sent again. One upload per user is kept, for at most a day.",
+        "parameters": [
+          {
+            "name": "uploadId",
+            "in": "path",
+            "required": true,
+            "description": "A UUID that you choose for this upload.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": true,
+            "description": "Size of the whole file.",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "received": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "done": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "What an uploaded backup contains",
+        "operationId": "get_servers_restore_uploads_uploadId",
+        "parameters": [
+          {
+            "name": "uploadId",
+            "in": "path",
+            "required": true,
+            "description": "A UUID that you choose for this upload.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestorePreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "Create a server from an uploaded backup",
+        "operationId": "post_servers_restore_uploads_uploadId",
+        "description": "Answers at once with the new server; its files are unpacked by a job (`GET /servers/restore/jobs/{jobId}`). The server cannot start until that is done, and is deleted when it fails.",
+        "parameters": [
+          {
+            "name": "uploadId",
+            "in": "path",
+            "required": true,
+            "description": "A UUID that you choose for this upload.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreOptions"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "Discard an uploaded backup",
+        "operationId": "delete_servers_restore_uploads_uploadId",
+        "parameters": [
+          {
+            "name": "uploadId",
+            "in": "path",
+            "required": true,
+            "description": "A UUID that you choose for this upload.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ok"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/servers/restore/jobs/{jobId}": {
+      "get": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "Progress of a restore to a new server",
+        "operationId": "get_servers_restore_jobs_jobId",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "job": {
+                      "$ref": "#/components/schemas/ServerJob"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/servers/{id}/backups/{bid}/restore-new": {
+      "get": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "What restoring a backup as a new server would create",
+        "operationId": "get_servers_id_backups_bid_restore_new",
+        "description": "Requires **manager** access to the server.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ServerId"
+          },
+          {
+            "$ref": "#/components/parameters/BackupId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestorePreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Backups"
+        ],
+        "summary": "Create a new server from a backup",
+        "operationId": "post_servers_id_backups_bid_restore_new",
+        "description": "Requires **manager** access to the server, which stays as it is. The new server belongs to the caller and gets the files, settings, schedules, webhooks and auto-start of the backup. Answers at once; the files are unpacked by a job (`GET /servers/restore/jobs/{jobId}`).",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ServerId"
+          },
+          {
+            "$ref": "#/components/parameters/BackupId"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreOptions"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
     "/servers/{id}/backups/{bid}/download": {
       "get": {
         "tags": [
@@ -2103,7 +2482,7 @@
         ],
         "summary": "Download a backup archive",
         "operationId": "get_servers_id_backups_bid_download",
-        "description": "Requires **operator** access to the server.",
+        "description": "Requires **operator** access to the server. With **manager** access the archive starts with `servcrafty-backup.json`, the configuration of the server (settings, schedules, webhooks, including their secrets), which makes it a complete backup that can be restored as a new server on any panel. An API key also needs the scope `servers:create` for that.",
         "parameters": [
           {
             "$ref": "#/components/parameters/ServerId"
@@ -7227,6 +7606,325 @@
         }
       }
     },
+    "/servers/{id}/game-files": {
+      "get": {
+        "tags": [
+          "Game files"
+        ],
+        "summary": "Game files on the server",
+        "operationId": "get_servers_id_game_files",
+        "description": "Requires **manager** access. The files of the user's copy of the game (Call of Duty 2 or 4) that are on the server, and what is `missing` (the server does not start until `ready`). `patterns` are the files to upload (regular expressions for the lower-case path). `sources` lists other servers of the same game you manage that have all the files; it is only filled while files are missing. 400 `no_own_game_files`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ServerId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "game": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "version": {
+                          "type": "string"
+                        },
+                        "dir": {
+                          "type": "string"
+                        },
+                        "folders": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "version",
+                        "dir",
+                        "folders"
+                      ]
+                    },
+                    "patterns": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "match": {
+                            "type": "string"
+                          },
+                          "to": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "match",
+                          "to"
+                        ]
+                      }
+                    },
+                    "ready": {
+                      "type": "boolean"
+                    },
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "size": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "size"
+                        ]
+                      }
+                    },
+                    "missing": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "language": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "maps": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "sources": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "game",
+                    "patterns",
+                    "ready",
+                    "files",
+                    "missing",
+                    "language",
+                    "maps",
+                    "sources"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Game files"
+        ],
+        "summary": "Upload a piece of a game file",
+        "operationId": "put_servers_id_game_files",
+        "description": "Requires **manager** access; the server must be stopped. The body is the bytes of the file from `offset` on, up to any length (the panel sends 32 MiB, below the request limit of proxies such as Cloudflare). Send the pieces in order; a piece may be sent again. The file gets its name when all `size` bytes are there (`done`). `path` is the path in the folder of the game: only the files a server needs are taken (`main/iw_NN.iwd`, `main/localized_<language>_iwNN.iwd` and, for Call of Duty 4, the multiplayer zones `zone/<language>/*.ff`), otherwise 400 `not_a_game_file`. 400 `invalid_game_file` when the first bytes are not those of the PC version; 409 `server_running`; 409 `upload_restart` when the earlier pieces are not there.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ServerId"
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "description": "Path inside the folder of the game, for example `main/iw_00.iwd`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": true,
+            "description": "Position of this piece in the file.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": true,
+            "description": "Size of the whole file.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "received": {
+                      "type": "integer"
+                    },
+                    "done": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "received",
+                    "done"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/servers/{id}/game-files/copy": {
+      "post": {
+        "tags": [
+          "Game files"
+        ],
+        "summary": "Take the game files of another server",
+        "operationId": "post_servers_id_game_files_copy",
+        "description": "Requires **manager** access to both servers; this one must be stopped (409 `server_running`). The files are hard links, so they take no extra space. 400 `different_game`.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ServerId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Server to take the files from."
+                  }
+                },
+                "required": [
+                  "from"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "files": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "files"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
     "/servers/{id}/cs16/maps/{name}": {
       "delete": {
         "tags": [
@@ -10232,7 +10930,14 @@
           "maxServers": {
             "type": "integer",
             "minimum": 0,
-            "nullable": true
+            "nullable": true,
+            "description": "Servers created."
+          },
+          "maxRunningServers": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true,
+            "description": "Servers running at the same time (checked when a server starts)."
           },
           "maxRamMb": {
             "type": "integer",
@@ -10257,6 +10962,10 @@
         "properties": {
           "servers": {
             "type": "integer"
+          },
+          "running": {
+            "type": "integer",
+            "description": "Servers that are not stopped or crashed."
           },
           "ram_mb": {
             "type": "integer"
@@ -14317,7 +15026,9 @@
             "type": "string",
             "enum": [
               "duplicate",
-              "change"
+              "change",
+              "backup",
+              "restore"
             ]
           },
           "serverId": {
@@ -14545,6 +15256,84 @@
               "type": "string"
             },
             "description": "Vanilla Tweaks datapacks of another Minecraft version. When there are any, the server is not started after the change."
+          }
+        }
+      },
+      "RestoreOptions": {
+        "type": "object",
+        "description": "Anything left out stays as it was in the backup.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "memoryMb": {
+            "type": "integer",
+            "minimum": 512
+          },
+          "cpu": {
+            "type": "number",
+            "minimum": 0.1
+          },
+          "diskMb": {
+            "type": "integer",
+            "minimum": 256,
+            "nullable": true
+          }
+        }
+      },
+      "RestorePreview": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ServerType"
+          },
+          "gameId": {
+            "type": "string",
+            "nullable": true
+          },
+          "mcVersion": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "memoryMb": {
+            "type": "integer"
+          },
+          "cpu": {
+            "type": "number"
+          },
+          "diskMb": {
+            "type": "integer",
+            "nullable": true
+          },
+          "schedules": {
+            "type": "integer"
+          },
+          "webhooks": {
+            "type": "integer"
+          },
+          "bluemap": {
+            "type": "boolean"
+          },
+          "includesGame": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RestoreResponse": {
+        "type": "object",
+        "properties": {
+          "server": {
+            "$ref": "#/components/schemas/PublicServer"
+          },
+          "job": {
+            "$ref": "#/components/schemas/ServerJob"
           }
         }
       }

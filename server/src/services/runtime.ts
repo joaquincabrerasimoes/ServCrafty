@@ -7,6 +7,7 @@ import { badRequest, conflict, errorMessage, notFound, unavailable } from '../li
 import { dirSize, exists } from '../lib/fsutil.js';
 import { nowStamp, splitStamp } from '../lib/logTime.js';
 import { queryA2s, type A2sInfo, type A2sPlayer } from '../lib/a2s.js';
+import { queryQ3 } from '../lib/q3status.js';
 import { gameOf, isSteamType, terrariaVariant, type Game } from '../lib/games.js';
 import type { GameDefinition } from '../lib/gameDefinition.js';
 import {
@@ -38,6 +39,7 @@ import {
   serverDir,
 } from './docker.js';
 import { prepareBluemap, watchBluemapMaps } from './bluemap.js';
+import { assertGameFiles, prepareOwnGame } from './gameFiles.js';
 import { bus } from './events.js';
 import { getDefinition } from './gameDefinitions.js';
 import { assertServerCanStart } from './gameAccess.js';
@@ -70,6 +72,8 @@ interface SteamRuntime {
   /** No ready regex: running 20 s after phase=launch. */
   readyTimer: NodeJS.Timeout | null;
   a2sPort: number | null;
+  /** The query port speaks the Quake 3 protocol instead of A2S. */
+  q3: boolean;
   a2sIp: string | null;
   a2sBusy: boolean;
   a2sAt: number;
@@ -370,10 +374,11 @@ function analyzeSteamLine(s: RuntimeState, line: string): void {
 function newSteamRuntime(server: ServerRow): SteamRuntime {
   const def = steamDef(server);
   let a2sPort: number | null = null;
-  if (def?.query?.a2s) {
+  const queryPort = (def?.query?.a2s ?? def?.query?.q3)?.portId;
+  if (def && queryPort) {
     try {
       const ports = resolvePorts(def, server.port, server.extra_ports ?? {});
-      a2sPort = ports.find((p) => p.id === def.query?.a2s?.portId)?.containerPort ?? null;
+      a2sPort = ports.find((p) => p.id === queryPort)?.containerPort ?? null;
     } catch {
       a2sPort = null;
     }
@@ -385,6 +390,7 @@ function newSteamRuntime(server: ServerRow): SteamRuntime {
     matchers: steamMatchers(def),
     readyTimer: null,
     a2sPort,
+    q3: !def?.query?.a2s && !!def?.query?.q3,
     a2sIp: null,
     a2sBusy: false,
     a2sAt: 0,
@@ -906,7 +912,7 @@ function pollA2s(server: ServerRow, st: SteamRuntime): void {
     try {
       st.a2sIp ??= await containerIp(containerId);
       if (!st.a2sIp) return;
-      const r = await queryA2s(st.a2sIp, st.a2sPort!, { timeoutMs: 1500 });
+      const r = await (st.q3 ? queryQ3 : queryA2s)(st.a2sIp, st.a2sPort!, { timeoutMs: 1500 });
       if (r.info) {
         st.a2sInfo = r.info;
         st.a2sPlayers = r.players;
@@ -1094,6 +1100,7 @@ export function start(serverId: string, opts: { keepsShare?: boolean; /** Starte
     if (['running', 'starting', 'installing'].includes(s.status)) throw conflict('Server is already running', 'already_running');
     // A game disabled with blockStart: no start of any kind (manual, restart, auto-start, crash restart, schedules).
     await assertServerCanStart(server);
+    await assertGameFiles(server);
     // A definition may have gained published ports since the server was created.
     if (isSteamType(server.type)) server = await ensureSteamPorts(server, { running: false, log: (l) => systemLog(serverId, l) });
     // Generated secrets a definition gained after the server was created are filled in (and stored) once.
@@ -1129,6 +1136,7 @@ export function start(serverId: string, opts: { keepsShare?: boolean; /** Starte
       // `die` event (exit 137) must not be mistaken for a crash that triggers an auto-restart.
       if (server.container_id) retiredContainers.add(server.container_id);
       await prepareBluemap(server, (l) => systemLog(serverId, l));
+      await prepareOwnGame(server, (l) => systemLog(serverId, l));
       const container = await createServerContainer(server, await getCurseforgeKey(), (l) => systemLog(serverId, l));
       await query('UPDATE servers SET container_id = $2 WHERE id = $1', [serverId, container.id]);
       await container.start();
@@ -1263,7 +1271,9 @@ export function stop(serverId: string, kill = false, manual = true): Promise<voi
 export async function restart(serverId: string): Promise<void> {
   assertMayStart(serverId);
   // Refuse before stopping: a blocked game must not be left stopped by a restart that cannot start it again.
-  await assertServerCanStart(await loadServer(serverId));
+  const server = await loadServer(serverId);
+  await assertServerCanStart(server);
+  await assertGameFiles(server);
   const wasUp = isRunning(serverId);
   await stop(serverId);
   await start(serverId, { keepsShare: wasUp });

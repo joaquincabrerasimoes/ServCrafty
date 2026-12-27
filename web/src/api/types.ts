@@ -13,10 +13,11 @@ export interface User {
   theme?: ThemePref | null;
   disabled?: boolean;
   maxServers?: number | null;
+  maxRunningServers?: number | null;
   maxRamMb?: number | null;
   maxCpu?: number | null;
   maxDiskMb?: number | null;
-  usage?: { servers: number; ram_mb: number; cpu: number; disk_mb: number };
+  usage?: { servers: number; running: number; ram_mb: number; cpu: number; disk_mb: number };
   /** May create and edit custom game definitions (admins always can). */
   canAuthorGames?: boolean;
   totpEnabled?: boolean;
@@ -37,7 +38,10 @@ export interface MeResponse {
 }
 
 export interface Quotas {
+  /** Servers created. */
   maxServers?: number | null;
+  /** Servers running at the same time. */
+  maxRunningServers?: number | null;
   maxRamMb?: number | null;
   maxCpu?: number | null;
   maxDiskMb?: number | null;
@@ -59,7 +63,7 @@ export interface UsageTotals {
 
 export interface QuotaResponse {
   limits: Quotas;
-  usage: UsageTotals;
+  usage: UsageTotals & { running: number };
   /** Host-wide caps and the combined use of every user's servers. */
   host?: { limits: HostLimits; usage: UsageTotals };
 }
@@ -412,10 +416,10 @@ export interface FileEntry {
   modifiedAt?: string;
 }
 
-/** Background work on a server (duplicate, change of version or type). */
+/** Background work on a server (duplicate, change of version or type, backup, creation from a backup). */
 export interface ServerJob {
   id: string;
-  kind: 'duplicate' | 'change';
+  kind: 'duplicate' | 'change' | 'backup' | 'restore';
   serverId: string;
   targetId: string | null;
   state: 'running' | 'done' | 'failed';
@@ -624,6 +628,8 @@ export interface GameSteamSource {
   betaPassword?: string | null;
   platform?: SteamPlatform;
   login?: string;
+  /** "files": the user uploads their own copy of the game; SteamCMD is not used. */
+  source?: 'steamcmd' | 'files';
 }
 
 export interface GameResources {
@@ -719,7 +725,7 @@ export interface GameWorkshop {
 }
 
 /** Game integrations the panel has beyond the generic definition (extra server tabs). */
-export type GameProfile = 'l4d2' | 'cs16';
+export type GameProfile = 'l4d2' | 'cs16' | 'cod2' | 'cod4';
 
 /** Game definition v1 (SPEC.md "SteamCMD games"). */
 export interface GameDefinition {
@@ -740,11 +746,11 @@ export interface GameDefinition {
   console?: { stdin: boolean };
   ready?: { logRegex: string } | null;
   players?: { joinRegex?: string; leaveRegex?: string } | null;
-  query?: { a2s?: { portId: string } } | null;
+  query?: { a2s?: { portId: string }; q3?: { portId: string } } | null;
   workshop?: GameWorkshop | null;
   webui?: GameWebUi[];
   scripts?: { postInstall?: string; preStart?: string };
-  /** `l4d2` / `cs16`: Left 4 Dead 2 or Counter-Strike 1.6 Maps, Controls and Plugins tabs. */
+  /** `l4d2` / `cs16`: Left 4 Dead 2 or Counter-Strike 1.6 Maps, Controls and Plugins tabs. `cod2` / `cod4`: Game files tab. */
   profile?: GameProfile | null;
 }
 

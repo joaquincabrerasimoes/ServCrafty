@@ -56,7 +56,7 @@ export default async function accountRoutes(app: FastifyInstance): Promise<void>
   app.get('/account/quota', async (req) => {
     const user = requireUser(req);
     return {
-      limits: { maxServers: user.max_servers, maxRamMb: user.max_ram_mb, maxCpu: user.max_cpu, maxDiskMb: user.max_disk_mb },
+      limits: { maxServers: user.max_servers, maxRunningServers: user.max_running_servers, maxRamMb: user.max_ram_mb, maxCpu: user.max_cpu, maxDiskMb: user.max_disk_mb },
       usage: await quotaUsage(user.id),
       // Host-wide caps and what every user's servers use together, so the UI can show what is really left.
       host: { limits: await getGlobalLimits(), usage: await hostUsage() },

@@ -55,6 +55,7 @@ export const TOOLS: readonly ToolDef[] = [
   T('list_backups', 'GET', '/servers/{id}/backups', 'List the backups of a server.'),
   T('create_backup', 'POST', '/servers/{id}/backups', 'Create a backup of a server now.'),
   T('restore_backup', 'POST', '/servers/{id}/backups/{bid}/restore', 'Restore a backup over the server data (the server is stopped first). Overwrites current files.', true),
+  T('restore_backup_as_new', 'POST', '/servers/{id}/backups/{bid}/restore-new', 'Create a new server from a backup: same files, settings, schedules and webhooks. The original server is not touched.'),
   T('delete_backup', 'DELETE', '/servers/{id}/backups/{bid}', 'Delete a backup.', true),
   // schedules
   T('list_schedules', 'GET', '/servers/{id}/schedules', 'List the scheduled tasks (restarts, backups, commands) of a server.'),

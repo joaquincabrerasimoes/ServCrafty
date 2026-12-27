@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { quotaShortageAtStart, shortage } from '../src/lib/capacity.js';
+import { quotaShortageAtStart, runningLimitReached, shortage } from '../src/lib/capacity.js';
 
 const none = { memoryMb: 0, cpu: 0 };
 const max = { maxRamMb: 8192, maxCpu: 4 };
@@ -22,4 +22,13 @@ test('start: a server larger than its owner\'s quota runs alone, not next to ano
   assert.equal(quotaShortageAtStart(big, none, max), null);
   assert.match(quotaShortageAtStart(big, { memoryMb: 1024, cpu: 1 }, max) ?? '', /^RAM/);
   assert.equal(quotaShortageAtStart({ memoryMb: 1024, cpu: 1 }, { memoryMb: 1024, cpu: 1 }, max), null);
+});
+
+test('running servers: the limit counts the other running ones, null is no limit and 0 allows none', () => {
+  assert.equal(runningLimitReached(0, 1), null);
+  assert.equal(runningLimitReached(50, null), null);
+  assert.match(runningLimitReached(1, 1) ?? '', /1 server at the same time, and 1 is running/);
+  // A limit lowered while more servers run: nothing else starts.
+  assert.match(runningLimitReached(3, 2) ?? '', /2 servers at the same time, and 3 are running/);
+  assert.match(runningLimitReached(0, 0) ?? '', /may not run/);
 });

@@ -11,12 +11,12 @@ ENV LANG=en_US.UTF-8 \
     WINEDEBUG=-all \
     HOME=/data/steam
 
-# SteamCMD needs the 32-bit libs; Windows servers run under Debian's Wine (64 and 32 bit) on a virtual X display.
+# SteamCMD needs the 32-bit libs (libstdc++5 is for the Call of Duty 2 server of 2006); Windows servers run under Debian's Wine (64 and 32 bit) on a virtual X display.
 RUN dpkg --add-architecture i386 \
  && apt-get update \
  && apt-get install -y --no-install-recommends \
       ca-certificates curl locales procps tini util-linux unzip xz-utils \
-      lib32gcc-s1 lib32stdc++6 libatomic1 libcurl4 libsdl2-2.0-0 \
+      lib32gcc-s1 lib32stdc++6 libstdc++5:i386 libatomic1 libcurl4 libsdl2-2.0-0 \
       wine wine64 wine32:i386 libwine libwine:i386 fonts-wine \
       xvfb xauth winbind cabextract \
  && sed -i 's/^# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen \

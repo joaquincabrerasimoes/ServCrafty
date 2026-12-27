@@ -7,7 +7,7 @@ import { useT, type TKey } from '@/i18n';
 import { useServer } from '@/lib/queries';
 import { canManage, canOperate, isFull } from '@/lib/access';
 import { serverCaps, variantLabel, type GameCaps } from '@/lib/games';
-import { hasWorkshop, isCs16, isL4d2, useServerGameDef, webuiFor } from '@/lib/gameDefs';
+import { hasWorkshop, isCs16, isL4d2, useServerGameDef, usesOwnFiles, webuiFor } from '@/lib/gameDefs';
 import { GameBadge } from '@/components/GameBits';
 import { useLiveServer, type LiveServer } from '@/ws/live';
 import { Badge, Button, ErrorState, Loading } from '@/components/ui';
@@ -26,11 +26,12 @@ export interface ServerCtx {
 }
 export const useServerCtx = () => useOutletContext<ServerCtx>();
 
-type TabCaps = GameCaps & { workshop: boolean; l4d2: boolean; cs16: boolean };
+type TabCaps = GameCaps & { workshop: boolean; l4d2: boolean; cs16: boolean; ownFiles: boolean };
 const TABS: Array<{ path: string; key: TKey; need: (a: Server['access']) => boolean; show?: (c: TabCaps) => boolean }> = [
   { path: '', key: 'tab.overview', need: () => true },
   { path: 'console', key: 'tab.console', need: () => true },
   { path: 'players', key: 'tab.players', need: () => true },
+  { path: 'game-files', key: 'tab.gameFiles', need: canManage, show: (c) => c.ownFiles },
   { path: 'files', key: 'tab.files', need: canManage },
   { path: 'properties', key: 'tab.properties', need: canManage, show: (c) => c.hasProperties },
   { path: 'mods', key: 'tab.mods', need: canManage, show: (c) => c.hasMods },
@@ -63,7 +64,7 @@ export default function ServerLayout() {
 
   const status = live.status ?? server.status;
   const address = `${publicHost || location.hostname}:${server.port}`;
-  const caps: TabCaps = { ...serverCaps(server), workshop: hasWorkshop(def), l4d2: isL4d2(def), cs16: isCs16(def) };
+  const caps: TabCaps = { ...serverCaps(server), workshop: hasWorkshop(def), l4d2: isL4d2(def), cs16: isCs16(def), ownFiles: usesOwnFiles(def) };
   const hidden = TABS.filter((tab) => tab.show && !tab.show(caps)).map((tab) => tab.path);
   const webuis = webuiFor(def, server.access);
   // A tab this game does not have (old link, bookmark): go to the overview instead. Tabs that depend

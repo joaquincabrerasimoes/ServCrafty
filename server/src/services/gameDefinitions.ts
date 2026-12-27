@@ -138,7 +138,7 @@ export function definitionSummary(e: DefinitionEntry) {
     hasWorkshop: !!d.workshop,
     hasWebui: d.webui.length > 0,
     hasConsole: d.console.stdin,
-    hasPlayers: !!(d.players || d.query?.a2s),
+    hasPlayers: !!(d.players || d.query?.a2s || d.query?.q3),
   };
 }
 

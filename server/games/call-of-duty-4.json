@@ -1,0 +1,274 @@
+{
+  "schema": 1,
+  "id": "call-of-duty-4",
+  "name": "Call of Duty 4: Modern Warfare",
+  "description": "Call of Duty 4 (2007) multiplayer server on CoD4x 21.3, native Linux. Steam does not offer the files of this game for servers, so you need your own copy (version 1.7): after creating the server, open its Game files tab and choose the folder of the game on your PC; only what the server needs is uploaded. The panel downloads CoD4x itself. Players on Windows get the CoD4x client when they join. Port 28960 carries the game (UDP) and RCON (TCP). Your own settings go in cod4/server.cfg, mods in cod4/mods and custom maps in cod4/usermaps (Files tab).",
+  "icon": "https://cdn.cloudflare.steamstatic.com/steam/apps/7940/header.jpg",
+  "steam": {
+    "appId": 7940,
+    "branch": null,
+    "betaPassword": null,
+    "platform": "linux",
+    "login": "anonymous",
+    "source": "files"
+  },
+  "resources": {
+    "memoryMb": 1024,
+    "memoryMinMb": 512,
+    "cpu": 1,
+    "diskMb": 8192
+  },
+  "ports": [
+    {
+      "id": "game",
+      "label": "Game, query and RCON (UDP + TCP)",
+      "protocol": "both",
+      "containerPort": 28960,
+      "mirror": true,
+      "publish": true,
+      "main": true
+    }
+  ],
+  "variables": [
+    {
+      "key": "serverName",
+      "label": "Server name",
+      "description": "Name shown in the server browser (sv_hostname). Colours work: ^1 red, ^2 green, ^3 yellow, ^5 cyan, ^7 white.",
+      "type": "string",
+      "default": "ServCrafty CoD4 Server",
+      "required": true,
+      "min": 1,
+      "max": 64,
+      "pattern": "^[^\"\\\\;]*$",
+      "group": "Server"
+    },
+    {
+      "key": "internet",
+      "label": "List on the internet",
+      "description": "Announce the server to the CoD4x server list. That list also needs a token (below). Turn off for a LAN server.",
+      "type": "boolean",
+      "default": true,
+      "required": false,
+      "valueMap": {
+        "true": "2",
+        "false": "1"
+      },
+      "group": "Server"
+    },
+    {
+      "key": "authToken",
+      "label": "CoD4x server list token",
+      "description": "Needed to appear in the CoD4x server list. Get one at https://cod4master.cod4x.ovh/index.php?token_generator=true. Players can join by address without it.",
+      "type": "password",
+      "default": "",
+      "required": false,
+      "max": 128,
+      "pattern": "^[A-Za-z0-9_-]*$",
+      "group": "Server"
+    },
+    {
+      "key": "serverPassword",
+      "label": "Server password",
+      "description": "Password players need to join (g_password). Leave empty for a public server.",
+      "type": "password",
+      "default": "",
+      "required": false,
+      "max": 32,
+      "pattern": "^[A-Za-z0-9_.!@#-]*$",
+      "group": "Access"
+    },
+    {
+      "key": "rconPassword",
+      "label": "RCON password",
+      "description": "Remote console password, also for external admin tools. Leave empty to have one generated when the server is created. At least 8 letters and digits.",
+      "type": "password",
+      "required": true,
+      "min": 8,
+      "max": 64,
+      "generate": {
+        "length": 20,
+        "charset": "alnum"
+      },
+      "group": "Access"
+    },
+    {
+      "key": "authorize",
+      "label": "Players allowed",
+      "description": "How CoD4x checks the game key of players (sv_authorizemode).",
+      "type": "select",
+      "default": "-1",
+      "required": false,
+      "options": [
+        {
+          "value": "-1",
+          "label": "Check keys, but let players in when the key cannot be checked"
+        },
+        {
+          "value": "1",
+          "label": "Only players with a valid key"
+        },
+        {
+          "value": "0",
+          "label": "Everyone, without checking keys"
+        }
+      ],
+      "group": "Access"
+    },
+    {
+      "key": "gametype",
+      "label": "Game type",
+      "description": "Game type at the start (g_gametype).",
+      "type": "select",
+      "default": "war",
+      "required": false,
+      "options": [
+        {
+          "value": "war",
+          "label": "Team Deathmatch"
+        },
+        {
+          "value": "dm",
+          "label": "Free-for-all"
+        },
+        {
+          "value": "dom",
+          "label": "Domination"
+        },
+        {
+          "value": "koth",
+          "label": "Headquarters"
+        },
+        {
+          "value": "sab",
+          "label": "Sabotage"
+        },
+        {
+          "value": "sd",
+          "label": "Search and Destroy"
+        }
+      ],
+      "group": "Game"
+    },
+    {
+      "key": "map",
+      "label": "Starting map",
+      "description": "For example mp_crash, mp_backlot, mp_crossfire, mp_strike, mp_vacant, mp_killhouse. The Game files tab lists the maps on the server.",
+      "type": "string",
+      "default": "mp_crash",
+      "required": true,
+      "max": 64,
+      "pattern": "^mp_[A-Za-z0-9_]+$",
+      "group": "Game"
+    },
+    {
+      "key": "mapRotation",
+      "label": "Map rotation",
+      "description": "Maps played one after the other, as \"map <name> map <name>\". A \"gametype <type>\" before a map changes the game type from there on.",
+      "type": "string",
+      "default": "map mp_crash map mp_backlot map mp_crossfire map mp_strike map mp_vacant map mp_citystreets map mp_convoy map mp_overgrown",
+      "required": false,
+      "max": 900,
+      "pattern": "^((map|gametype) [A-Za-z0-9_]+( |$))*$",
+      "group": "Game"
+    },
+    {
+      "key": "maxPlayers",
+      "label": "Max players",
+      "description": "Maximum number of players.",
+      "type": "number",
+      "default": 24,
+      "required": true,
+      "min": 1,
+      "max": 64,
+      "integer": true,
+      "group": "Game"
+    },
+    {
+      "key": "mod",
+      "label": "Mod",
+      "description": "Folder of a mod inside cod4/mods, for example pml220. Leave empty for the plain game. Custom maps need a mod: any folder there will do, even an empty one.",
+      "type": "string",
+      "default": "",
+      "required": false,
+      "max": 64,
+      "pattern": "^[A-Za-z0-9_.-]*$",
+      "group": "Game"
+    }
+  ],
+  "launch": {
+    "cwd": ".",
+    "command": [
+      "./cod4x18_dedrun",
+      "+set",
+      "dedicated",
+      "{{internet}}",
+      "+set",
+      "fs_basepath",
+      "/data/game",
+      "+set",
+      "fs_homepath",
+      "/data/game",
+      "+set",
+      "net_port",
+      "{{ports.game}}",
+      "+set",
+      "sv_maxclients",
+      "{{maxPlayers}}",
+      "+set",
+      "sv_authorizemode",
+      "{{authorize}}",
+      {
+        "value": "+set",
+        "if": "mod"
+      },
+      {
+        "value": "fs_game",
+        "if": "mod"
+      },
+      {
+        "value": "mods/{{mod}}",
+        "if": "mod"
+      },
+      "+exec",
+      "servcrafty.cfg",
+      "+map",
+      "{{map}}"
+    ],
+    "env": {
+      "TERM": "dumb"
+    }
+  },
+  "files": [
+    {
+      "type": "template",
+      "path": "main/servcrafty.cfg",
+      "when": "always",
+      "content": "// Written by ServCrafty at every start. Your own settings go in server.cfg.\nset sv_hostname \"{{serverName}}\"\nset g_password \"{{serverPassword}}\"\nset rcon_password \"{{rconPassword}}\"\nset sv_authtoken \"{{authToken}}\"\nset g_gametype \"{{gametype}}\"\nset sv_mapRotation \"{{mapRotation}}\"\nexec server.cfg\n"
+    }
+  ],
+  "stop": {
+    "type": "stdin",
+    "command": "quit",
+    "timeoutSec": 30
+  },
+  "console": {
+    "stdin": true,
+    "rcon": {
+      "portId": "game",
+      "passwordVar": "rconPassword"
+    }
+  },
+  "ready": {
+    "logRegex": "By using this software you agree to the usage conditions"
+  },
+  "players": null,
+  "query": {
+    "q3": {
+      "portId": "game"
+    }
+  },
+  "workshop": null,
+  "webui": [],
+  "scripts": {},
+  "profile": "cod4"
+}

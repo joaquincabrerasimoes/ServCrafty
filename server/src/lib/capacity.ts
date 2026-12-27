@@ -28,6 +28,13 @@ export function shortage(want: Load, used: Load, max: LoadLimits): string | null
   return null;
 }
 
+/** Text when one more running server would be over `max`, or null. `running`: the owner's other active servers. */
+export function runningLimitReached(running: number, max: number | null): string | null {
+  if (max == null || running + 1 <= max) return null;
+  if (max === 0) return 'this account may not run servers';
+  return `this account may run ${max} server${max === 1 ? '' : 's'} at the same time, and ${running} ${running === 1 ? 'is' : 'are'} running`;
+}
+
 /**
  * The owner's quota when a server starts. An admin may have given one server more than the quota of its owner:
  * it can still run, but only while no other server of theirs does.

@@ -163,7 +163,7 @@ Rate limits, as they really are:
 - Login attempts: 10 per 5 minutes per address and username. Second-factor attempts: 10 per 5 minutes per login. Update checks (`POST /admin/update/check`): 6 per 10 minutes per user.
 - When a limit is hit you receive `429` with code `rate_limited`; the `message` says how many seconds to wait. No `Retry-After` header is sent.
 
-Size limits: JSON bodies up to 12 MiB; text files edited through `/files/content` up to 5 MiB; uploaded files up to 8 GiB each (50 per request); Terraria world imports up to 256 MiB. Quotas (servers, RAM, CPU, disk) set by the administrator apply to API calls exactly like the UI: breaking one gives `400 quota_exceeded`. RAM and CPU count only while a server is running, so a `start` can also be refused with it (or with `host_capacity_exceeded`).
+Size limits: JSON bodies up to 12 MiB; text files edited through `/files/content` up to 5 MiB; uploaded files up to 8 GiB each (50 per request); Terraria world imports up to 256 MiB. Quotas (servers, RAM, CPU, disk) set by the administrator apply to API calls exactly like the UI: breaking one gives `400 quota_exceeded`. RAM, CPU and the number of servers running at once are checked when a server starts, so a `start` can also be refused with it (or with `host_capacity_exceeded`).
 
 ---
 

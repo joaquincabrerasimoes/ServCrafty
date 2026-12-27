@@ -26,7 +26,7 @@ async function gamesPayload(u: UserRow): Promise<{ games: string[] | null; unres
 }
 
 const quotasSchema = z
-  .object({ maxServers: quotaInt, maxRamMb: quotaInt, maxCpu: quotaNum, maxDiskMb: quotaInt })
+  .object({ maxServers: quotaInt, maxRunningServers: quotaInt, maxRamMb: quotaInt, maxCpu: quotaNum, maxDiskMb: quotaInt })
   .partial();
 
 const usernameSchema = z
@@ -39,8 +39,8 @@ const usernameSchema = z
 export default async function userRoutes(app: FastifyInstance): Promise<void> {
   app.get('/users', async (req) => {
     requireAdmin(req);
-    const rows = await query<UserRow & { servers: number; ram: number; cpu: number; disk: number }>(
-      `SELECT u.*, count(s.id)::int AS servers, coalesce(sum(s.memory_mb) FILTER (WHERE s.${ACTIVE_SQL}),0)::int AS ram,
+    const rows = await query<UserRow & { servers: number; running: number; ram: number; cpu: number; disk: number }>(
+      `SELECT u.*, count(s.id)::int AS servers, (count(s.id) FILTER (WHERE s.${ACTIVE_SQL}))::int AS running, coalesce(sum(s.memory_mb) FILTER (WHERE s.${ACTIVE_SQL}),0)::int AS ram,
               coalesce(sum(s.cpu) FILTER (WHERE s.${ACTIVE_SQL}),0)::float8 AS cpu, coalesce(sum(coalesce(s.disk_mb,0)),0)::int AS disk
        FROM users u LEFT JOIN servers s ON s.owner_id = u.id GROUP BY u.id ORDER BY u.created_at`,
     );
@@ -48,7 +48,7 @@ export default async function userRoutes(app: FastifyInstance): Promise<void> {
     return rows.map((r) => ({
       ...toPublicUser(r),
       allowedGames: allowedGamesField(r, granted.get(r.id)),
-      usage: { servers: r.servers, ram_mb: r.ram, cpu: r.cpu, disk_mb: r.disk },
+      usage: { servers: r.servers, running: r.running, ram_mb: r.ram, cpu: r.cpu, disk_mb: r.disk },
     }));
   });
 
@@ -122,7 +122,7 @@ export default async function userRoutes(app: FastifyInstance): Promise<void> {
     const pick = <T>(v: T | undefined, cur: T) => (v !== undefined ? v : cur);
     const updated = await queryOne<UserRow>(
       `UPDATE users SET username=$2, email=$3, role=$4, disabled=$5, max_servers=$6, max_ram_mb=$7, max_cpu=$8, max_disk_mb=$9,
-         can_author_games=$10
+         can_author_games=$10, max_running_servers=$11
        WHERE id=$1 RETURNING *`,
       [
         id,
@@ -135,6 +135,7 @@ export default async function userRoutes(app: FastifyInstance): Promise<void> {
         pick(q.maxCpu, u.max_cpu),
         pick(q.maxDiskMb, u.max_disk_mb),
         body.canAuthorGames ?? u.can_author_games,
+        pick(q.maxRunningServers, u.max_running_servers),
       ],
     );
     if (body.password) {

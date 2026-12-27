@@ -7,6 +7,7 @@ import { gameOf } from '../lib/games.js';
 import { INCOMPLETE_MARKER } from '../lib/serverChange.js';
 import { includeInBackup, withQuietFiles } from './backups.js';
 import { serverDir } from './docker.js';
+import { shareGameFiles, usesOwnFiles } from './gameFiles.js';
 import { assertNoJob, startJob, type ServerJob } from './jobs.js';
 import { configOf, createServer, deleteServer } from './servers.js';
 import type { ServerRow, UserRow } from './types.js';
@@ -38,6 +39,8 @@ export async function duplicateServer(
   const from = serverDir(source.id);
   if (copyFiles) await assertFreeSpace(config().serversDir, await dirSize(from), 'the copy');
   const server = await createServer(actor, { ...configOf(source), name: opts.name, port: steam ? undefined : opts.port });
+  // Files the user uploaded cannot be downloaded again: the copy shares them.
+  if (steam && usesOwnFiles(source)) await shareGameFiles(source, server);
   if (!copyFiles) return { server, job: null, done: Promise.resolve() };
   const to = serverDir(server.id);
   const marker = path.join(to, INCOMPLETE_MARKER);

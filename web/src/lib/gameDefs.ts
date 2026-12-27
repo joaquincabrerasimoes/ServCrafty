@@ -49,6 +49,9 @@ export const isL4d2 = (def: DefLike | undefined) => def?.profile === 'l4d2';
 /** Counter-Strike 1.6 integration: Maps, Controls and Plugins tabs (same paths as Left 4 Dead 2). */
 export const isCs16 = (def: DefLike | undefined) => def?.profile === 'cs16';
 
+/** The user uploads the files of the game (Game files tab); there is nothing to update from Steam. */
+export const usesOwnFiles = (def: DefLike | undefined) => def?.steam?.source === 'files';
+
 /** Console commands are written to stdin only when the definition allows it (unknown = allowed, the API decides). */
 export const consoleAllowed = (def: DefLike | undefined) => def?.console?.stdin !== false;
 

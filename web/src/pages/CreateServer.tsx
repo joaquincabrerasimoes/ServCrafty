@@ -11,7 +11,7 @@ import { toast } from '@/stores/toast';
 import { formatMb } from '@/lib/format';
 import { qk } from '@/lib/queries';
 import { GAMES, TERRARIA_TYPES, capsOf } from '@/lib/games';
-import { gamesKey, protocolLabel, publishedPorts, useGameDefs } from '@/lib/gameDefs';
+import { gamesKey, protocolLabel, publishedPorts, useGameDefs, usesOwnFiles } from '@/lib/gameDefs';
 import { defKey, useAdminGames } from '@/lib/gameKeys';
 import { useAuth } from '@/stores/auth';
 import { GameIcon } from '@/components/GameBits';
@@ -318,7 +318,7 @@ export default function CreateServer() {
     if (tp !== 'TMODLOADER') setWorldFiles((fs) => fs.filter((f) => !/\.twld$/i.test(f.name)));
   };
 
-  const finish = (id: string | null) => navigate(id ? `/servers/${id}` : '/');
+  const finish = (id: string | null) => navigate(id ? `/servers/${id}${steam && usesOwnFiles(steamDefNow) ? '/game-files' : ''}` : '/');
 
   const uploadWorld = async (id: string) => {
     setUploadError(null);
@@ -410,7 +410,7 @@ export default function CreateServer() {
     [t('server.disk'), diskMb ? formatMb(diskMb) : t('wizard.unlimited')],
     ...(steam ? [] : [[t('server.port'), port ? String(port) : t('wizard.auto')]]),
     [t('server.autoRestart'), autoRestart ? t('common.yes') : t('common.no')],
-    ...(steam ? [[t('steam.updateOnStart'), updateOnStart ? t('common.yes') : t('common.no')]] : []),
+    ...(steam && !usesOwnFiles(steamDefNow) ? [[t('steam.updateOnStart'), updateOnStart ? t('common.yes') : t('common.no')]] : []),
     ...(caps.hasLan ? [[t('lan.label'), lanAnnounce ? t('common.yes') : t('common.no')]] : []),
   ];
   const configStep: StepId = steam ? 'steam' : terraria ? 'terraria' : 'minecraft';
@@ -657,10 +657,14 @@ export default function CreateServer() {
             onChange={(k, v) => setSteamVals((f) => ({ ...f, [k]: v }))}
             errors={steamErrors}
             footer={
-              <div>
-                <Toggle checked={updateOnStart} onChange={setUpdateOnStart} label={t('steam.updateOnStart')} />
-                <p className="hint">{t('steam.updateOnStartHint')}</p>
-              </div>
+              usesOwnFiles(steamDefNow) ? (
+                <Note>{t('gameFiles.afterCreate')}</Note>
+              ) : (
+                <div>
+                  <Toggle checked={updateOnStart} onChange={setUpdateOnStart} label={t('steam.updateOnStart')} />
+                  <p className="hint">{t('steam.updateOnStartHint')}</p>
+                </div>
+              )
             }
           />
         </div>

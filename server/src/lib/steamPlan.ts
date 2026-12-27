@@ -540,7 +540,9 @@ export function buildPlan(def: GameDefinition, input: PlanInput): { plan: SteamP
     };
   });
 
-  const validate = !!input.steam.validateNext;
+  // Files the user supplies: SteamCMD must not run.
+  const ownFiles = def.steam.source === 'files';
+  const validate = !ownFiles && !!input.steam.validateNext;
   const plan: SteamPlan = {
     schema: 1,
     serverName: input.serverName,
@@ -552,7 +554,7 @@ export function buildPlan(def: GameDefinition, input: PlanInput): { plan: SteamP
       login: def.steam.login,
       validate,
       // "validate" implies an update run; otherwise follow the server's setting.
-      update: validate || input.steam.updateOnStart !== false,
+      update: !ownFiles && (validate || input.steam.updateOnStart !== false),
     },
     workshop: def.workshop
       ? { appId: def.workshop.appId, ids: workshopIds, install: def.workshop.install, dir: def.workshop.dir ?? null, legacyAs: def.workshop.legacyAs ?? null }

@@ -172,6 +172,11 @@ GET    /account/tokens/scopes                        any
 GET    /servers                                      servers:read
 POST   /servers                                      servers:create
 POST   /servers/import                               servers:create
+PUT    /servers/restore/uploads/:uploadId            servers:create
+GET    /servers/restore/uploads/:uploadId            servers:create
+DELETE /servers/restore/uploads/:uploadId            servers:create
+POST   /servers/restore/uploads/:uploadId            servers:create
+GET    /servers/restore/jobs/:jobId                  servers:create
 GET    /servers/:id                                  servers:read
 PATCH  /servers/:id                                  servers:configure
 DELETE /servers/:id                                  servers:delete
@@ -210,6 +215,8 @@ GET    /servers/:id/backups/:bid/download            backups:read
 POST   /servers/:id/backups                          backups:write
 DELETE /servers/:id/backups/:bid                     backups:write
 POST   /servers/:id/backups/:bid/restore             backups:restore
+GET    /servers/:id/backups/:bid/restore-new         backups:read
+POST   /servers/:id/backups/:bid/restore-new         servers:create
 
 GET    /servers/:id/mods                             mods:read
 GET    /servers/:id/mods/updates                     mods:read
@@ -288,6 +295,10 @@ GET    /servers/:id/l4d2/plugins                     mods:read
 POST   /servers/:id/l4d2/plugins/:pluginId/install   mods:write
 DELETE /servers/:id/l4d2/plugins/:pluginId           mods:write
 PUT    /servers/:id/l4d2/plugins/:pluginId/settings  mods:write
+
+GET    /servers/:id/game-files                       files:read
+PUT    /servers/:id/game-files                       files:write
+POST   /servers/:id/game-files/copy                  files:write
 
 GET    /servers/:id/cs16/maps                        servers:read
 PUT    /servers/:id/cs16/mapcycle                    servers:configure

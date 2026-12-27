@@ -14,7 +14,7 @@ export function effectiveMax(userMax: number | null | undefined, used: number, h
 }
 
 export interface QuotaRow {
-  key: 'servers' | 'ram' | 'cpu' | 'disk';
+  key: 'servers' | 'running' | 'ram' | 'cpu' | 'disk';
   used: number;
   max: number | null;
   /** True when the host cap, not the user's own quota, is what limits it. */
@@ -29,6 +29,7 @@ export function quotaRows(q: QuotaResponse): QuotaRow[] {
   };
   return [
     pick('servers', l.maxServers, u.servers, h?.limits.maxServers, h?.usage.servers ?? 0),
+    pick('running', l.maxRunningServers, u.running, null, 0),
     pick('ram', l.maxRamMb, u.ram_mb, h?.limits.maxRamMb, h?.usage.ram_mb ?? 0),
     pick('cpu', l.maxCpu, u.cpu, h?.limits.maxCpu, h?.usage.cpu ?? 0),
     pick('disk', l.maxDiskMb, u.disk_mb, h?.limits.maxDiskMb, h?.usage.disk_mb ?? 0),

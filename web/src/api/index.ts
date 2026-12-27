@@ -9,4 +9,6 @@ export * from './games';
 export * from './docs';
 export * from './l4d2';
 export * from './cs16';
+export * from './gameFiles';
+export * from './restore';
 export * from './vanillaTweaks';

@@ -21,6 +21,7 @@ import { serverDir } from '../services/docker.js';
 import { duplicateServer } from '../services/duplicate.js';
 import { getDefinition } from '../services/gameDefinitions.js';
 import { assertMayStart, assertNoJob } from '../services/jobs.js';
+import { assertGameFiles } from '../services/gameFiles.js';
 import { assertServerCanStart } from '../services/gameAccess.js';
 import { assertCapacityToStart } from '../services/globalLimits.js';
 import { exportServer, importArchive, importFieldsSchema, type ExportFormat } from '../services/modpack.js';
@@ -141,6 +142,7 @@ export default async function serverRoutes(app: FastifyInstance): Promise<void> 
       // A game disabled with blockStart answers 409 game_disabled now (the start itself runs in the background).
       await assertServerCanStart(server);
       assertMayStart(server.id);
+      await assertGameFiles(server);
       // Same for a quota or host cap that the running servers already use up.
       if (!runtime.isRunning(server.id)) await assertCapacityToStart(server);
       // Start can take minutes (image pulls); run in background, report via status events.

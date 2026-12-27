@@ -34,6 +34,7 @@ const WebUi = lazy(() => import('./pages/server/WebUi'));
 const MapsTab = lazy(() => import('./pages/server/ProfileTabs').then((m) => ({ default: m.MapsTab })));
 const ControlsTab = lazy(() => import('./pages/server/ProfileTabs').then((m) => ({ default: m.ControlsTab })));
 const PluginsTab = lazy(() => import('./pages/server/ProfileTabs').then((m) => ({ default: m.PluginsTab })));
+const GameFiles = lazy(() => import('./pages/server/GameFiles'));
 const Cs16Profiles = lazy(() => import('./pages/server/Cs16Profiles'));
 const BlueMap = lazy(() => import('./pages/server/BlueMap'));
 
@@ -92,6 +93,7 @@ export function App() {
               <Route path="console" element={<Console />} />
               <Route path="players" element={<Players />} />
               <Route path="files" element={<Files />} />
+              <Route path="game-files" element={<GameFiles />} />
               <Route path="properties" element={<Properties />} />
               <Route path="mods" element={<Mods />} />
               <Route path="vanilla-tweaks" element={<VanillaTweaks />} />

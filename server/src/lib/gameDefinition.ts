@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ownGame } from './ownGames.js';
 
 /**
  * Game definition (schema v1) for generic SteamCMD games (SPEC "SteamCMD games (v0.3.0)").
@@ -8,7 +9,7 @@ import { z } from 'zod';
  * (unknown keys rejected) and additionally checked by `validateDefinition` for cross-field rules
  * (template references, port ids, safe relative paths, regexes...).
  *
- * This module has no runtime dependencies besides zod so it can be imported from a tsx script
+ * This module has no runtime dependencies besides zod and `ownGames.ts` (pure) so it can be imported from a tsx script
  * (`scripts/validate-game.ts`).
  */
 
@@ -18,7 +19,7 @@ const VAR_KEY_RE = /^[A-Za-z][A-Za-z0-9_]{0,47}$/;
 const ENV_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
 const UI_ID_RE = /^[a-z][a-z0-9-]{0,31}$/;
 /** Variable keys that would shadow built-in template namespaces. */
-export const PROFILES = ['l4d2', 'cs16'] as const;
+export const PROFILES = ['l4d2', 'cs16', 'cod2', 'cod4'] as const;
 export type GameProfile = (typeof PROFILES)[number];
 
 const RESERVED_VAR_KEYS = new Set(['ports', 'server', 'workshop']);
@@ -202,6 +203,8 @@ export const gameDefinitionSchema = z
           .default(null),
         platform: z.enum(['linux', 'windows']).default('linux'),
         login: z.literal('anonymous').default('anonymous'),
+        /** "files": Steam does not give this game to anonymous logins, so the user uploads their own copy and SteamCMD is not used. */
+        source: z.enum(['steamcmd', 'files']).default('steamcmd'),
       })
       .strict(),
     resources: z
@@ -251,7 +254,11 @@ export const gameDefinitionSchema = z
       .nullable()
       .default(null),
     query: z
-      .object({ a2s: z.object({ portId: z.string().min(1).max(32) }).strict().optional() })
+      .object({
+        a2s: z.object({ portId: z.string().min(1).max(32) }).strict().optional(),
+        /** `getstatus` of the Quake 3 family. */
+        q3: z.object({ portId: z.string().min(1).max(32) }).strict().optional(),
+      })
       .strict()
       .nullable()
       .default(null),
@@ -271,7 +278,7 @@ export const gameDefinitionSchema = z
       .nullable()
       .default(null),
     webui: z.array(webuiSchema).max(8).default([]),
-    /** Built-in game integrations (extra tabs: maps, controls, plugins). "l4d2" (Left 4 Dead 2) and "cs16" (Counter-Strike 1.6). */
+    /** Built-in game integrations (extra tabs: maps, controls, plugins). "l4d2" (Left 4 Dead 2), "cs16" (Counter-Strike 1.6), "cod2" and "cod4" (Call of Duty: the user's own game files). */
     profile: z.enum(PROFILES).nullable().default(null),
     scripts: z
       .object({ postInstall: text(64 * 1024).optional(), preStart: text(64 * 1024).optional() })
@@ -384,6 +391,9 @@ export function validateDefinition(input: unknown): DefinitionValidation {
 function semanticErrors(def: GameDefinition): DefinitionIssue[] {
   const errors: DefinitionIssue[] = [];
   const err = (path: string, message: string) => errors.push({ path, message });
+
+  // --- steam
+  if (def.steam.source === 'files' && !ownGame(def.profile)) err('steam.source', '"files" needs a built-in integration that knows the files (profile "cod2" or "cod4")');
 
   // --- resources
   if (def.resources.memoryMinMb > def.resources.memoryMb) err('resources.memoryMinMb', 'must be <= resources.memoryMb');
@@ -596,6 +606,11 @@ function semanticErrors(def: GameDefinition): DefinitionIssue[] {
     const p = portIds.get(def.query.a2s.portId);
     if (!p) err('query.a2s.portId', `unknown port "${def.query.a2s.portId}"`);
     else if (p.protocol === 'tcp') err('query.a2s.portId', 'the A2S query port must be udp');
+  }
+  if (def.query?.q3) {
+    const p = portIds.get(def.query.q3.portId);
+    if (!p) err('query.q3.portId', `unknown port "${def.query.q3.portId}"`);
+    else if (p.protocol === 'tcp') err('query.q3.portId', 'the query port must be udp');
   }
 
   // console.rcon

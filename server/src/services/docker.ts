@@ -14,6 +14,7 @@ import { steamContainerSpec } from '../lib/steamContainer.js';
 import { buildPlan, type ResolvedPort, type SteamPlan } from '../lib/steamPlan.js';
 import { terrariaContainerSpec } from '../lib/terrariaContainer.js';
 import { requireDefinition } from './gameDefinitions.js';
+import { ownGameArgs } from './gameFiles.js';
 import { resolveSoulshaleTag, writeInitialFiles } from './soulshale.js';
 import type { ServerRow } from './types.js';
 import { getDefaultJavaArgs } from './settings.js';
@@ -314,6 +315,7 @@ export function steamPlanFor(server: ServerRow): { plan: SteamPlan; ports: Resol
 
 async function createSteamContainer(server: ServerRow, onProgress: (line: string) => void): Promise<Docker.Container> {
   const { plan, ports } = steamPlanFor(server);
+  plan.launch.argv.splice(1, 0, ...(await ownGameArgs(server)));
   const image = imageFor(server);
   await ensureImage(image, onProgress, 'linux/amd64');
   await ensureNetwork();

@@ -6,6 +6,7 @@ import { config } from '../config.js';
 import { query, queryOne } from '../db/pool.js';
 import { conflict, errorMessage, notFound } from '../lib/errors.js';
 import { gameOf } from '../lib/games.js';
+import { manifestOf, type BackupManifest } from './backupManifest.js';
 import { serverDir } from './docker.js';
 import { bus } from './events.js';
 import * as runtime from './runtime.js';
@@ -23,6 +24,8 @@ export interface BackupRow {
   created_at: Date;
   note: string | null;
   server_version: BackupVersion | null;
+  /** Null for backups made before v0.8.2. */
+  manifest: BackupManifest | null;
 }
 
 /** The settings the files of a backup belong to. Null for backups made before they were recorded. */
@@ -147,20 +150,25 @@ export async function createBackup(
     await fsp.mkdir(serverDir(server.id), { recursive: true });
     resume = await pauseSaves(server);
     runtime.systemLog(server.id, `[servcrafty] creating ${kind} backup ${fileName}`);
+    const manifest = await manifestOf(server, { includesGame: gameOf(server.type) === 'steam' && !!opts.includeGame });
     await tar.c(
       {
         gzip: true,
         file,
         cwd: serverDir(server.id),
         portable: true,
-        filter: (p: string) => includeInBackup(p, { steam: gameOf(server.type) === 'steam', includeGame: !!opts.includeGame }),
+        filter: (p, st) => {
+          if (!includeInBackup(p, { steam: gameOf(server.type) === 'steam', includeGame: !!opts.includeGame })) return false;
+          if ('isFile' in st && st.isFile()) manifest.contentBytes += st.size;
+          return true;
+        },
       },
       ['.'],
     );
     const size = (await fsp.stat(file)).size;
     const row = await queryOne<BackupRow>(
-      `INSERT INTO backups (server_id, file, size_bytes, kind, created_by, note, server_version) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
-      [server.id, fileName, size, kind, userId, note ?? null, JSON.stringify(versionOf(server))],
+      `INSERT INTO backups (server_id, file, size_bytes, kind, created_by, note, server_version, manifest) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+      [server.id, fileName, size, kind, userId, note ?? null, JSON.stringify(versionOf(server)), JSON.stringify(manifest)],
     );
     runtime.systemLog(server.id, `[servcrafty] backup complete (${(size / 1048576).toFixed(1)} MB)`);
     bus.emit('notify', server.id, 'backup.created', { file: fileName, sizeBytes: size, kind });

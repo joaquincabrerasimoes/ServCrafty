@@ -121,7 +121,9 @@ export const serversApi = {
 
   // Backups
   backups: async (id: string) => asList<Backup>(await api.get(`${s(id)}/backups`), 'backups'),
-  createBackup: (id: string, note?: string) => api.post<Backup>(`${s(id)}/backups`, { note }),
+  /** Runs as a job of the server: a large backup takes longer than a proxy waits. */
+  createBackup: (id: string, note?: string, includeGame?: boolean) =>
+    api.post<{ job: ServerJob }>(`${s(id)}/backups`, { note }, { background: '1', ...(includeGame ? { includeGame: '1' } : {}) }),
   restoreBackup: (id: string, bid: string) => api.post<void>(`${s(id)}/backups/${bid}/restore`),
   backupDownloadUrl: (id: string, bid: string) => downloadUrl(`${s(id)}/backups/${bid}/download`),
   deleteBackup: (id: string, bid: string) => api.del<void>(`${s(id)}/backups/${bid}`),

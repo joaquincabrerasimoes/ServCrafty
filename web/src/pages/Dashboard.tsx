@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { Cpu, MemoryStick, Plus, Server as ServerIcon, Upload, Users } from 'lucide-react';
+import { ArchiveRestore, Cpu, MemoryStick, Plus, Server as ServerIcon, Upload, Users } from 'lucide-react';
 import { accountApi } from '@/api';
 import type { Server, ServerStatus } from '@/api/types';
 import { useT } from '@/i18n';
@@ -18,6 +18,7 @@ import { ServerIcon as ServerPicture } from '@/components/ServerIcon';
 import { PowerButtons } from '@/components/PowerButtons';
 import { CopyAddress } from '@/components/CopyAddress';
 import { ImportDialog } from '@/components/ImportDialog';
+import { RestoreDialog } from '@/components/RestoreDialog';
 
 const stripe: Record<ServerStatus, string> = {
   running: 'bg-ok',
@@ -32,10 +33,10 @@ function QuotaStrip() {
   const t = useT();
   const { data } = useQuery({ queryKey: qk.quota, queryFn: accountApi.quota, refetchInterval: 10_000 }); // memory and CPU follow the running servers
   if (!data) return null;
-  const fmts = { servers: (n: number) => formatNumber(n), ram: formatMb, cpu: (n: number) => formatNumber(n, 1), disk: formatMb };
+  const fmts = { servers: (n: number) => formatNumber(n), running: (n: number) => formatNumber(n), ram: formatMb, cpu: (n: number) => formatNumber(n, 1), disk: formatMb };
   const items = quotaRows(data).map((r) => ({ label: t(`quota.${r.key}`), used: r.used, max: r.max, fmt: fmts[r.key], hostBound: r.hostBound }));
   return (
-    <div className="mb-6 grid grid-cols-2 gap-x-6 gap-y-3 border-y border-line py-3 sm:grid-cols-4">
+    <div className="mb-6 grid grid-cols-2 gap-x-6 gap-y-3 border-y border-line py-3 sm:grid-cols-3 lg:grid-cols-5">
       {items.map((i) => (
         <div key={i.label}>
           <div className="flex justify-between text-xs text-muted">
@@ -107,6 +108,7 @@ export default function Dashboard() {
   const t = useT();
   const { data, isLoading, error, refetch } = useServers();
   const [importOpen, setImportOpen] = useState(false);
+  const [restoreOpen, setRestoreOpen] = useState(false);
   const running = data?.filter((s) => s.status === 'running').length ?? 0;
 
   return (
@@ -116,6 +118,9 @@ export default function Dashboard() {
         subtitle={data ? t('dashboard.summary', { total: data.length, running }) : undefined}
         actions={
           <>
+            <Button onClick={() => setRestoreOpen(true)} icon={<ArchiveRestore className="h-4 w-4" />}>
+              {t('restoreNew.open')}
+            </Button>
             <Button onClick={() => setImportOpen(true)} icon={<Upload className="h-4 w-4" />}>
               {t('import.title')}
             </Button>
@@ -151,6 +156,7 @@ export default function Dashboard() {
         </div>
       )}
       <ImportDialog open={importOpen} onClose={() => setImportOpen(false)} />
+      {restoreOpen && <RestoreDialog onClose={() => setRestoreOpen(false)} />}
     </>
   );
 }

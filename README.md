@@ -50,6 +50,7 @@ A self-hosted web panel for running and managing Minecraft servers. Each server 
 - [Soulshale](https://soulshale.org) (beta), a Java Edition server written in Rust: build picker, Bukkit/Paper, native and WebAssembly plugins, and a world format (Soulshale or Anvil) chosen per server.
 - Modpacks straight from Modrinth or CurseForge (itzg `MODRINTH` / `AUTO_CURSEFORGE`).
 - Create-server wizard: type, Minecraft version, searchable loader version, resources, and an initial Minecraft configuration (game mode, difficulty, MOTD, whitelist, ops, seed, resource pack and more) applied on the first start.
+- Other games through SteamCMD (Left 4 Dead 2, Counter-Strike, Rust, Satisfactory and more), and Call of Duty 2 and 4 with the files of your own copy.
 - Optional LAN discovery for Java servers: players on the same network see them under "Scanning for games on your local network".
 - [Vanilla Tweaks](https://vanillatweaks.net) resource packs, data packs and crafting tweaks: pick, install and update them from the panel, through their own ad-supported download.
 - Server templates, and one-click duplicates of a server, files included.
@@ -65,14 +66,14 @@ A self-hosted web panel for running and managing Minecraft servers. Each server 
 
 **Operations**
 - Web console, file manager with a text editor, `server.properties` editor.
-- Backups: manual, scheduled, retention, restore, download.
+- Backups: manual, scheduled, retention, restore, download. A downloaded backup is one file with the server's files, settings, schedules and webhooks, and can be restored as a new server on any ServCrafty.
 - Cron schedules: restart, command, backup, start, stop.
 - Webhooks (Discord or generic) for start/stop/crash, player join/leave, backups and more.
 - Mods and plugins browser (Modrinth, CurseForge, Hangar for Paper-family servers) with dependency install and update check.
 - Players: whitelist, ops, kick, ban, pardon (live over RCON, or by editing the JSON files when the server is stopped).
 
 **Users and security**
-- Roles (admin, user), per-user quotas (servers, RAM, CPU, disk), and per-server sharing as viewer, operator or manager.
+- Roles (admin, user), per-user quotas (servers created, servers running at once, RAM, CPU, disk), and per-server sharing as viewer, operator or manager.
 - Two-factor authentication with TOTP and passkeys (WebAuthn).
 - Game port pool managed by the admin.
 - Audit log and personal API tokens (`Authorization: Bearer scf_...`).
@@ -354,6 +355,7 @@ Server page > **Map** > *Enable BlueMap* (manager access). The panel installs th
 - **LAN discovery** is Java only and needs the host on the players' network (see [LAN discovery](#lan-discovery)).
 - **Hangar** is plugin-only and available for Paper, Purpur, Folia and Soulshale servers.
 - **Soulshale** is beta software and not every Bukkit/Paper plugin works on it. No BlueMap and no Bedrock players through the panel yet. The panel's support is covered by unit tests only; it has not been run against a real Soulshale container.
+- **Call of Duty 2 and 4** need the files of your own PC copy (versions 1.3 and 1.7): Steam does not offer them for servers. The panel downloads the server programs, CoD2x and CoD4x.
 - **CurseForge** needs your own API key, and some files have no download URL in the API (authors can disable third-party distribution) and cannot be installed; such dependencies are reported as skipped.
 - Only **linux/amd64** images are built by the release workflow.
 - Passkeys were exercised only with software authenticators (`server/test/passkeys.e2e.ts`, which runs against a live server and is not part of `npm test`, and a browser virtual authenticator); they have not been tried on real phones or hardware keys.

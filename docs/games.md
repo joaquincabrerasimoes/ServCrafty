@@ -79,14 +79,14 @@ The file name must be `<id>.json` for that script.
 | `console` | object | no | Default: `{"stdin": false}`. |
 | `ready` | object or null | no | Log regex that marks the server as running. |
 | `players` | object or null | no | Join/leave regexes. |
-| `query` | object or null | no | Steam A2S query. |
+| `query` | object or null | no | Status query: Steam A2S or Quake 3. |
 | `workshop` | object or null | no | Steam Workshop support. |
 | `webui` | array (0-8) | no | Web interfaces proxied by the panel. |
 | `ready.failRegex` | regex | no | With `ready`: a log line that marks a failed start worth retrying; while starting, the panel restarts the server (at most 2 times in a row). Example: Left 4 Dead 2 (`Unable to load Steam support library`). |
 | `console.rcon` | `{ portId, passwordVar }` | no | Send console commands over Source RCON (TCP) instead of stdin: `portId` is a tcp/both port, `passwordVar` the variable that holds the RCON password (the launch must pass it to the game). Stdin stays the fallback. Example: Left 4 Dead 2 (`rconPassword`). |
 | `launch.logFile` / `windowsLaunch.logFile` | path inside the game directory or null | no | File the game writes its console to (for example Source `-condebug` -> `left4dead2/console.log`); the executor streams it to the server log. |
 | `windowsLaunch` | object (like `launch`) or null | no | Launch of the Windows build under Wine. When set, the server's Settings offer a Platform choice (Linux native / Windows) and the plan uses this launch for Windows. `steam.platform` stays the default. Example: Left 4 Dead 2 (`srcds.exe ...`). |
-| `profile` | `"l4d2"` or null | no | Built-in integration that adds tabs to the server page (maps, controls, plugins). Only the Left 4 Dead 2 definition uses it; it needs panel code, so a custom definition cannot invent a profile. |
+| `profile` | `"l4d2"`, `"cs16"`, `"cod2"`, `"cod4"` or null | no | Built-in integration that adds tabs to the server page (maps, controls, plugins, game files). Only the Left 4 Dead 2, Counter-Strike 1.6 and Call of Duty definitions use it; it needs panel code, so a custom definition cannot invent a profile. |
 | `scripts` | object | no | `postInstall` and `preStart` shell snippets. |
 
 ### `steam`
@@ -97,7 +97,8 @@ The file name must be `<id>.json` for that script.
 | `branch` | string or null | `null` | SteamCMD beta branch (`-beta`). `null` or `"public"` = default branch. |
 | `betaPassword` | string or null | `null` | Password for a private branch. |
 | `platform` | `"linux"` or `"windows"` | `"linux"` | `windows` makes SteamCMD fetch the Windows depot and runs the game under Wine + Xvfb. Prefer a native Linux server whenever the game has one. |
-| `login` | `"anonymous"` | `"anonymous"` | Only anonymous login is supported. Games that need an account cannot be installed. |
+| `login` | `"anonymous"` | `"anonymous"` | Only anonymous login is supported. Games that need an account cannot be installed by SteamCMD. |
+| `source` | `"steamcmd"` or `"files"` | `"steamcmd"` | `files`: SteamCMD is never run; the user uploads the files of their own copy. The panel has to know which files the game needs, so it only works with the profiles `cod2` and `cod4`. `appId` is still required (the store id of the game). |
 
 ### `resources`
 
@@ -277,6 +278,8 @@ Remember that ini formats differ per game; check what the game actually reads (f
 ### `query`
 
 `{"a2s": {"portId": "query"}}` enables the Steam A2S_INFO/A2S_PLAYER query (UDP) against that port id and fills players, version and map in the stats. The port must be UDP and reachable inside the container network (it does not need to be published).
+
+`{"q3": {"portId": "game"}}` does the same with the `getstatus` query of the Quake 3 family (Call of Duty 2 and 4). `a2s` wins when both are given.
 
 ## 9. Workshop
 
@@ -483,6 +486,12 @@ App 728470 is Windows-only, so `platform: "windows"`: the executor installs the 
 * `ready`, `players`, `query` and the console are not defined: the egg's "done" string (`nable to use setpriority safely`) is a Proton/Wine message, not a game line, and the Windows-style Astroneer console commands (`DS...`) cannot be reached without a Windows console. Stop is SIGINT to the Wine process group (the egg also stops with Ctrl-C); a clean save on stop is unverified, so rely on the game's autosave.
 * The ini ops write partial files when the game has not generated them yet; the game is expected to fill in the rest (unverified). `Astro/Saved` is linked to `/data/astro-saved` so saves are backed up (Wine following the symlink is assumed).
 * Resources: the egg says at least 700 MiB; 3 GB default with Wine overhead is a guess.
+
+#### Call of Duty 4: Modern Warfare (`call-of-duty-4`)
+[CoD4x](https://github.com/callofduty4x/CoD4x_Server) 21.3 (native Linux), downloaded by the panel. Steam gives the game (app 7940) only to accounts that own it and there is no separate dedicated server, so `steam.source` is `files`: the user uploads the multiplayer files of their own copy (PC, version 1.7) in the **Game files** tab. Port 28960 `both`: UDP game and `getstatus` query, TCP Source RCON. Passwords go in `main/servcrafty.cfg`, not on the command line. Mods, custom maps and `server.cfg` live in `cod4/`, outside `game/`, so the default backups include them. Verified in a container: start, RCON, configuration, mod folder, stop. Unverified, for lack of the game's files: a running map, the `ready` line (taken from the CoD4x source) and players joining. Details in SPEC.md, "Call of Duty 2 and Call of Duty 4 (v0.8.2)".
+
+#### Call of Duty 2 (`call-of-duty-2`)
+[CoD2x](https://github.com/callofduty2x/CoD2x) 1.4.6.8 on the official 1.3 Linux server, downloaded by the panel. Works like Call of Duty 4 above: the user uploads the `.iwd` files of their own copy (version 1.3), and mods and `server.cfg` live in `cod2/`. Port 28960 UDP. The console is stdin; RCON (UDP) is only for tools outside the panel and off without a password. `ready` (`CoD2x ... loaded`) is printed when the start, map included, is over; a wrong map name leaves the server running without a map. Verified in a container: start, configuration, mod folder, language, console, stop. Unverified, for lack of the game's files: a running map and players joining.
 
 ### Schema gaps found while writing the built-ins
 

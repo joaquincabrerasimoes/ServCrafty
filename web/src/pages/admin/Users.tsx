@@ -36,7 +36,7 @@ function toDraft(u?: User): Draft {
     disabled: u?.disabled ?? false,
     resetMfa: false,
     canAuthorGames: u?.canAuthorGames ?? false,
-    quotas: { maxServers: q2s(u?.maxServers), maxRamMb: q2s(u?.maxRamMb), maxCpu: q2s(u?.maxCpu), maxDiskMb: q2s(u?.maxDiskMb) },
+    quotas: { maxServers: q2s(u?.maxServers), maxRunningServers: q2s(u?.maxRunningServers), maxRamMb: q2s(u?.maxRamMb), maxCpu: q2s(u?.maxCpu), maxDiskMb: q2s(u?.maxDiskMb) },
   };
 }
 
@@ -55,6 +55,7 @@ export default function Users() {
     setBusy(true);
     const quotas: Quotas = {
       maxServers: s2q(draft.quotas.maxServers),
+      maxRunningServers: s2q(draft.quotas.maxRunningServers),
       maxRamMb: s2q(draft.quotas.maxRamMb),
       maxCpu: s2q(draft.quotas.maxCpu),
       maxDiskMb: s2q(draft.quotas.maxDiskMb),
@@ -147,7 +148,7 @@ export default function Users() {
                     )}
                   </td>
                   <td className="hidden text-xs text-muted md:table-cell">
-                    {quota(u.maxServers, (n) => formatNumber(n))} {t('quota.serversShort')} · {quota(u.maxRamMb, formatMb)} · {quota(u.maxCpu, (n) => formatNumber(n, 1))} CPU ·{' '}
+                    {quota(u.maxServers, (n) => formatNumber(n))} {t('quota.serversShort')} · {quota(u.maxRunningServers, (n) => formatNumber(n))} {t('quota.runningShort')} · {quota(u.maxRamMb, formatMb)} · {quota(u.maxCpu, (n) => formatNumber(n, 1))} CPU ·{' '}
                     {quota(u.maxDiskMb, formatMb)}
                   </td>
                   <td className="hidden text-muted lg:table-cell">{formatDate(u.createdAt)}</td>
@@ -214,10 +215,11 @@ export default function Users() {
             <fieldset>
               <legend className="label">{t('users.quotas')}</legend>
               <p className="hint -mt-1 mb-2">{t('users.quotasHint')}</p>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {(
                   [
                     ['maxServers', t('quota.servers')],
+                    ['maxRunningServers', t('quota.running')],
                     ['maxRamMb', t('quota.ram') + ' (MB)'],
                     ['maxCpu', t('quota.cpu')],
                     ['maxDiskMb', t('quota.disk') + ' (MB)'],

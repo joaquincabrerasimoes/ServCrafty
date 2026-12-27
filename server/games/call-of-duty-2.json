@@ -1,0 +1,230 @@
+{
+  "schema": 1,
+  "id": "call-of-duty-2",
+  "name": "Call of Duty 2",
+  "description": "Call of Duty 2 (2005) multiplayer server on CoD2x 1.4.6.8 (the official 1.3 Linux server with community fixes). Steam does not offer the files of this game for servers, so you need your own copy (version 1.3): after creating the server, open its Game files tab and choose the folder of the game on your PC; only what the server needs is uploaded. The panel downloads the server program itself. Players can join with the original 1.3 game or with CoD2x. Port 28960 (UDP). If the server crashes, CoD2x sends a crash report to its authors. Your own settings go in cod2/server.cfg, mods and custom maps in cod2/mods (Files tab).",
+  "icon": "https://cdn.cloudflare.steamstatic.com/steam/apps/2630/header.jpg",
+  "steam": {
+    "appId": 2630,
+    "branch": null,
+    "betaPassword": null,
+    "platform": "linux",
+    "login": "anonymous",
+    "source": "files"
+  },
+  "resources": {
+    "memoryMb": 1024,
+    "memoryMinMb": 512,
+    "cpu": 1,
+    "diskMb": 8192
+  },
+  "ports": [
+    {
+      "id": "game",
+      "label": "Game, query and RCON (UDP)",
+      "protocol": "udp",
+      "containerPort": 28960,
+      "mirror": true,
+      "publish": true,
+      "main": true
+    }
+  ],
+  "variables": [
+    {
+      "key": "serverName",
+      "label": "Server name",
+      "description": "Name shown in the server browser (sv_hostname). Colours work: ^1 red, ^2 green, ^3 yellow, ^5 cyan, ^7 white.",
+      "type": "string",
+      "default": "ServCrafty CoD2 Server",
+      "required": true,
+      "min": 1,
+      "max": 64,
+      "pattern": "^[^\"\\\\;]*$",
+      "group": "Server"
+    },
+    {
+      "key": "internet",
+      "label": "List on the internet",
+      "description": "Announce the server to the public server lists. Turn off for a LAN server.",
+      "type": "boolean",
+      "default": true,
+      "required": false,
+      "valueMap": {
+        "true": "2",
+        "false": "1"
+      },
+      "group": "Server"
+    },
+    {
+      "key": "serverPassword",
+      "label": "Server password",
+      "description": "Password players need to join (g_password). Leave empty for a public server.",
+      "type": "password",
+      "default": "",
+      "required": false,
+      "max": 32,
+      "pattern": "^[A-Za-z0-9_.!@#-]*$",
+      "group": "Access"
+    },
+    {
+      "key": "rconPassword",
+      "label": "RCON password",
+      "description": "For admin tools outside the panel. Leave empty to turn RCON off; the panel console does not need it.",
+      "type": "password",
+      "required": false,
+      "max": 64,
+      "group": "Access",
+      "default": "",
+      "pattern": "^[A-Za-z0-9_.!@#-]*$"
+    },
+    {
+      "key": "gametype",
+      "label": "Game type",
+      "description": "Game type at the start (g_gametype).",
+      "type": "select",
+      "default": "tdm",
+      "required": false,
+      "options": [
+        {
+          "value": "tdm",
+          "label": "Team Deathmatch"
+        },
+        {
+          "value": "dm",
+          "label": "Deathmatch"
+        },
+        {
+          "value": "sd",
+          "label": "Search and Destroy"
+        },
+        {
+          "value": "ctf",
+          "label": "Capture the Flag"
+        },
+        {
+          "value": "hq",
+          "label": "Headquarters"
+        }
+      ],
+      "group": "Game"
+    },
+    {
+      "key": "map",
+      "label": "Starting map",
+      "description": "For example mp_toujane, mp_carentan, mp_burgundy, mp_dawnville, mp_matmata, mp_leningrad. The Game files tab lists the maps on the server.",
+      "type": "string",
+      "default": "mp_toujane",
+      "required": true,
+      "max": 64,
+      "pattern": "^mp_[A-Za-z0-9_]+$",
+      "group": "Game"
+    },
+    {
+      "key": "mapRotation",
+      "label": "Map rotation",
+      "description": "Maps played one after the other, as \"map <name> map <name>\". A \"gametype <type>\" before a map changes the game type from there on.",
+      "type": "string",
+      "default": "map mp_toujane map mp_carentan map mp_burgundy map mp_dawnville map mp_matmata map mp_leningrad map mp_breakout map mp_trainstation",
+      "required": false,
+      "max": 900,
+      "pattern": "^((map|gametype) [A-Za-z0-9_]+( |$))*$",
+      "group": "Game"
+    },
+    {
+      "key": "maxPlayers",
+      "label": "Max players",
+      "description": "Maximum number of players.",
+      "type": "number",
+      "default": 24,
+      "required": true,
+      "min": 1,
+      "max": 64,
+      "integer": true,
+      "group": "Game"
+    },
+    {
+      "key": "mod",
+      "label": "Mod",
+      "description": "Folder of a mod inside cod2/mods, for example zpam. Leave empty for the plain game. Custom maps also go in a folder there: put their .iwd files in it.",
+      "type": "string",
+      "default": "",
+      "required": false,
+      "max": 64,
+      "pattern": "^[A-Za-z0-9_.-]*$",
+      "group": "Game"
+    }
+  ],
+  "launch": {
+    "cwd": ".",
+    "command": [
+      "./cod2_lnxded",
+      "+set",
+      "dedicated",
+      "{{internet}}",
+      "+set",
+      "fs_basepath",
+      "/data/game",
+      "+set",
+      "fs_homepath",
+      "/data/game",
+      "+set",
+      "net_port",
+      "{{ports.game}}",
+      "+set",
+      "sv_maxclients",
+      "{{maxPlayers}}",
+      "+set",
+      "sv_update",
+      "0",
+      {
+        "value": "+set",
+        "if": "mod"
+      },
+      {
+        "value": "fs_game",
+        "if": "mod"
+      },
+      {
+        "value": "mods/{{mod}}",
+        "if": "mod"
+      },
+      "+exec",
+      "servcrafty.cfg",
+      "+map",
+      "{{map}}"
+    ],
+    "env": {
+      "TERM": "dumb",
+      "LD_PRELOAD": "/data/game/libCoD2x.so"
+    }
+  },
+  "files": [
+    {
+      "type": "template",
+      "path": "main/servcrafty.cfg",
+      "when": "always",
+      "content": "// Written by ServCrafty at every start. Your own settings go in server.cfg.\nset sv_hostname \"{{serverName}}\"\nset g_password \"{{serverPassword}}\"\nset rcon_password \"{{rconPassword}}\"\nset g_gametype \"{{gametype}}\"\nset sv_mapRotation \"{{mapRotation}}\"\nexec server.cfg\n"
+    }
+  ],
+  "stop": {
+    "type": "stdin",
+    "command": "quit",
+    "timeoutSec": 30
+  },
+  "console": {
+    "stdin": true
+  },
+  "ready": {
+    "logRegex": "CoD2x [0-9.]+ loaded"
+  },
+  "players": null,
+  "query": {
+    "q3": {
+      "portId": "game"
+    }
+  },
+  "workshop": null,
+  "webui": [],
+  "scripts": {},
+  "profile": "cod2"
+}

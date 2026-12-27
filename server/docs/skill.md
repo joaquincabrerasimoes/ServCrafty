@@ -51,11 +51,13 @@ Call `whoami`. It returns the scopes this key holds and the servers it is limite
 
 **Console**: `send_command {id, command}` (Minecraft without the leading `/`). Output is returned when the game gives one; otherwise read it with `get_logs`. Prefer a dedicated tool when one exists (`player_action` for kick/ban/op/whitelist).
 
-**Backups and schedules**: `create_backup`, `list_backups`; `create_schedule` with a 5-field cron and an action (`restart`, `backup`, `command`, `start`, `stop`). Check the server's timezone assumptions with the user before scheduling restarts.
+**Backups and schedules**: `create_backup`, `list_backups`; `restore_backup_as_new` creates a second server from a backup and leaves the original alone; `create_schedule` with a 5-field cron and an action (`restart`, `backup`, `command`, `start`, `stop`). Check the server's timezone assumptions with the user before scheduling restarts.
 
 **Mods and Workshop**: `search_catalog` then `install_mod` (Minecraft); `workshop_search` / `workshop_add` (Steam games). Mods run third-party code: only install what the user asked for.
 
 **Update the panel itself** (needs an administrator key with `admin:update`): `update_status` shows the running version, the latest release, `canUpdate` / `cannotUpdateReason` and `runningServers`. Only run `apply_update` when the user asked for it, after telling them the panel will restart (the API and web UI are down for about a minute; game servers keep running). If `canUpdate` is false, say why (`cannotUpdateReason`; Docker installs update with `docker compose pull && docker compose up -d`) instead of trying. After `apply_update` (it returns 202) wait, then poll `update_status` until `status.state` is `succeeded` (or `failed`/`rolled_back`; read `update_log` and report); calls fail while the panel restarts, so retry every few seconds for up to two minutes before concluding anything is wrong. Offer `rollback_update` only if the new version is clearly broken, and ask first.
+
+**Call of Duty 2 and 4**: the server needs the files of the user's own copy of the game. Starting it without them fails with `game_files_missing`; ask the user to add them in the panel (server > Game files), do not look for them elsewhere.
 
 **Anything else**: `list_api_endpoints` shows every endpoint this key may call; `api_request {method, path, body}` calls it (path relative to `/api`). Left 4 Dead 2 has maps/controls/plugins endpoints under `/servers/{id}/l4d2/...`.
 
@@ -66,7 +68,7 @@ Call `whoami`. It returns the scopes this key holds and the servers it is limite
 | `insufficient_scope` | Key lacks a permission: tell the user which one. |
 | `server_not_allowed` | Key is limited to other servers. |
 | `insufficient_access` | The key's owner has too low a sharing level on that server. |
-| `quota_exceeded`, `no_free_ports` | Account/host limits or empty port pool: choose less memory/CPU or ask the admin. |
+| `quota_exceeded`, `no_free_ports` | Account/host limits or empty port pool: choose less memory/CPU or ask the admin. On a start, the account may be at its limit of servers running at once: ask the user which one to stop. |
 | `game_not_allowed`, `game_disabled` | The game is not granted to the user or the admin disabled it. |
 | `validation_error` | Bad arguments: read the message, fix, retry once. |
 | `invalid_steam_config` | Unknown or invalid game variable: check `get_game`. |

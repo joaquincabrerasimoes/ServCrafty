@@ -24,7 +24,10 @@ export interface UserRow {
   locale: string;
   theme: string;
   disabled: boolean;
+  /** Servers created. */
   max_servers: number | null;
+  /** Servers running at the same time. */
+  max_running_servers: number | null;
   max_ram_mb: number | null;
   max_cpu: number | null;
   max_disk_mb: number | null;
@@ -37,6 +40,7 @@ export interface UserRow {
 
 export interface Quotas {
   maxServers: number | null;
+  maxRunningServers: number | null;
   maxRamMb: number | null;
   maxCpu: number | null;
   maxDiskMb: number | null;
@@ -67,6 +71,7 @@ export function toPublicUser(u: UserRow): PublicUser {
     disabled: u.disabled,
     quotas: {
       maxServers: u.max_servers,
+      maxRunningServers: u.max_running_servers,
       maxRamMb: u.max_ram_mb,
       maxCpu: u.max_cpu,
       maxDiskMb: u.max_disk_mb,
@@ -215,7 +220,7 @@ function steamGameInfo(s: ServerRow, access: Access): SteamGameInfo | null {
     hasWorkshop: !!d.workshop,
     hasWebui: d.webui.length > 0,
     hasConsole: d.console.stdin,
-    hasPlayers: !!(d.players || d.query?.a2s),
+    hasPlayers: !!(d.players || d.query?.a2s || d.query?.q3),
     ports: d.ports.map((p) => ({
       id: p.id,
       label: p.label,

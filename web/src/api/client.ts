@@ -99,15 +99,16 @@ export async function request<T>(method: string, path: string, opts: RequestOpti
 }
 
 /**
- * Multipart POST with upload progress (fetch cannot report it). Same error and 401 handling as
+ * Upload (a multipart POST by default) with progress (fetch cannot report it). Same error and 401 handling as
  * `request`. `onProgress` receives a fraction between 0 and 1.
  */
-export function uploadWithProgress<T>(path: string, form: FormData, opts: { query?: Query; onProgress?: (fraction: number) => void; signal?: AbortSignal } = {}): Promise<T> {
+export function uploadWithProgress<T>(path: string, form: FormData | Blob, opts: { method?: 'POST' | 'PUT'; query?: Query; onProgress?: (fraction: number) => void; signal?: AbortSignal } = {}): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', buildUrl(path, opts.query));
+    xhr.open(opts.method ?? 'POST', buildUrl(path, opts.query));
     xhr.withCredentials = true;
     xhr.setRequestHeader('Accept', 'application/json');
+    if (form instanceof Blob) xhr.setRequestHeader('Content-Type', 'application/octet-stream');
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable && e.total > 0) opts.onProgress?.(e.loaded / e.total);
     };
@@ -138,6 +139,31 @@ export function uploadWithProgress<T>(path: string, form: FormData, opts: { quer
   });
 }
 
+/** Below the 100 MB that Cloudflare lets through in one request. */
+const PIECE = 32 * 1024 * 1024;
+
+/** Sends a large file piece by piece (PUT with `offset` and `size`); a piece that fails on the way is sent again. */
+export async function uploadPieces(path: string, file: Blob, opts: { query?: Query; onProgress: (bytes: number) => void; signal: AbortSignal }): Promise<void> {
+  for (let offset = 0; offset < file.size; offset += PIECE) {
+    const piece = file.slice(offset, offset + PIECE);
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await uploadWithProgress(path, piece, {
+          method: 'PUT',
+          query: { ...opts.query, offset: String(offset), size: file.size },
+          onProgress: (x) => opts.onProgress(offset + x * piece.size),
+          signal: opts.signal,
+        });
+        break;
+      } catch (e) {
+        const status = (e as { status?: number }).status;
+        if (opts.signal.aborted || attempt === 4 || (status !== undefined && status > 0 && status < 500)) throw e;
+        await new Promise((r) => setTimeout(r, attempt * 2000));
+      }
+    }
+  }
+}
+
 export const api = {
   get: <T>(path: string, query?: Query, signal?: AbortSignal) => request<T>('GET', path, { query, signal }),
   post: <T>(path: string, body?: unknown, query?: Query) => request<T>('POST', path, { body: body ?? {}, query }),
@@ -156,6 +182,7 @@ export function normalizeUser<T extends object>(u: T): T {
   return {
     ...r,
     maxServers: num(q.maxServers),
+    maxRunningServers: num(q.maxRunningServers),
     maxRamMb: num(q.maxRamMb),
     maxCpu: num(q.maxCpu),
     maxDiskMb: num(q.maxDiskMb),
